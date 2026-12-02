@@ -1,0 +1,255 @@
+.flight-heading {
+  padding-bottom: 26px;
+}
+
+.flight-shell {
+  padding-bottom: 72px;
+}
+
+.flight-cabinet {
+  max-width: 680px;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  background: #14201c;
+  box-shadow: 0 24px 60px #060b0966;
+}
+
+.flight-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #101a17;
+}
+
+.hud-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-label {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #7f9482;
+}
+
+.hud-group strong {
+  font-size: 13px;
+  font-weight: 400;
+  color: #e9ead9;
+  letter-spacing: 0.5px;
+}
+
+.hud-hearts {
+  color: #f0768b !important;
+  letter-spacing: 2px !important;
+}
+
+.hud-gold {
+  color: var(--gold) !important;
+}
+
+.hud-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.hud-btn {
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  background: #182722;
+  color: #d7e2cf;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+
+.hud-btn:hover,
+.hud-btn[aria-pressed='true'] {
+  background: #2b3f35;
+  border-color: #7d9478;
+}
+
+.hud-bomb {
+  border-color: #7a423c;
+  background: #2b1a18;
+  color: #f4b29c;
+}
+
+.hud-bomb:hover {
+  background: #422420;
+  border-color: #c7695a;
+}
+
+.flight-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background: #111d1c;
+  overflow: hidden;
+}
+
+.flight-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.boss-bar {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.boss-bar span {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 1.2px;
+  color: #e8b5ff;
+  margin-bottom: 5px;
+  text-shadow: 0 1px 4px #000;
+}
+
+.boss-track {
+  height: 8px;
+  border: 1px solid #6f4888;
+  background: #170f21cc;
+}
+
+.boss-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #b04cff, #f27dff);
+  transition: width 80ms linear;
+}
+
+.flight-toast {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 6px 14px;
+  border: 1px solid #8aa08466;
+  background: #0f1b18d9;
+  color: #f0f2e4;
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.flight-toast[hidden] {
+  display: none;
+}
+
+.flight-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--line);
+  background: #13201c;
+  font-size: 10px;
+  color: #c2d0bc;
+}
+
+.flight-tokens span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flight-tokens i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #00000044;
+}
+
+.flight-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(11, 19, 17, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.flight-overlay[hidden] {
+  display: none;
+}
+
+.flight-overlay-card {
+  max-width: 390px;
+  width: 100%;
+  padding: 28px 24px;
+  border: 1px solid var(--line);
+  background: #13201ceb;
+  text-align: center;
+}
+
+.flight-overlay-card h2 {
+  margin: 14px 0 12px;
+  font-size: 28px;
+  letter-spacing: 2px;
+  color: #f0f2e4;
+}
+
+.flight-overlay-card p {
+  font-size: 12px;
+  line-height: 1.85;
+  color: #a6b6a0;
+  margin-bottom: 22px;
+}
+
+.flight-start-btn {
+  padding: 11px 24px;
+  border: 1px solid var(--mint);
+  background: var(--mint);
+  color: #132119;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.flight-start-btn:hover {
+  background: #cce4b2;
+}
+
+.flight-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  padding: 13px 16px;
+  border-top: 1px solid var(--line);
+  background: #101a17;
+  font-size: 10px;
+  color: #8ea08b;
+}
+
+@media (max-width: 640px) {
+  .flight-hud {
+    padding: 12px;
+    gap: 10px;
+  }
+  .hud-group strong {
+    font-size: 11px;
+  }
+  .flight-legend {
+    font-size: 9px;
+    gap: 6px 12px;
+  }
+}

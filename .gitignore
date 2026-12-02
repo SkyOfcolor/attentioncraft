@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build & static deploy outputs
+dist/
+.wrangler/
+.vercel/
+.netlify/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Logs & test/debug artifacts
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# OS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+
+# Editors & swap files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# Local agent & tool scratch files
+.cache/
+*.tmp
+AGENTS.local.md
+CLAUDE.local.md
+.claude/settings.local.json

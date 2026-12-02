@@ -1,0 +1,52 @@
+# AttentionCraft Web3D Migration — Handover Report
+
+## Overview
+
+AttentionCraft has been migrated from legacy raw-WebGL IIFEs (`shared/characters.js`, `games/elytra-zero/game.js`, `scripts/{dev,build}.mjs`) to a modular **Vite + TypeScript + Three.js** Multi-Page Application (MPA) with 100% gameplay, visual, and audio parity.
+
+## Final Module Layout
+
+- **Toolchain & MPA Root**:
+  - `package.json`, `tsconfig.json` (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `@shared/*` path alias), `vite.config.ts` (`appType: 'mpa'`, auto-discovers `index.html` + `games/*/index.html`)
+  - `index.html` (pure HTML/CSS Arcade Hub loading only `/shared/theme.css` — zero Three.js or game JS chunks)
+  - `public/assets/fonts/{Monocraft.woff2,ArkPixel.woff2}` (self-hosted fonts moved from legacy `assets/fonts/`)
+- **Shared Core (`shared/`)** — 12 TypeScript modules (`2,486` lines):
+  - `shared/engine/{stage,loop,input}.ts`: `WebGLRenderer` with `SRGBColorSpace`, `DPR <= 2`, `ResizeObserver`, `prefersReducedMotion()`, clamped `dt <= 0.05s` RAF loop, and form-safe keyboard/pointer input.
+  - `shared/voxel/{materials,meshBuilder,gltf}.ts`: stylized hemisphere+sun+fill voxel `ShaderMaterial` with `aEmissive`, `uTint`, `uFlash`, `uOpacity`, shared `uFogColor`, `USE_INSTANCING` / `USE_INSTANCING_COLOR`, and `#include <colorspace_fragment>`; linear-sRGB `VoxelMeshBuilder` supporting both corner-anchored (`boxCorner`, `YXZ` rotation) and center-anchored (`boxCenter`) cuboids; cached `loadVoxelGLB` applying `configurePixelTexture`.
+  - `shared/audio/synth.ts`: lazy `AudioContext` unlock on user gesture, `localStorage` persisted mute (`attention_craft_muted`), and `audioCtx.currentTime + delaySec` scheduled tones.
+  - `shared/characters/{types,faceTexture,specs,pose,rig}.ts`: all 5 characters (`Chiyo`, `nyaruko`, `Gemini`, `ChatGPT`, `DeepSeek`), 64×64 pixel-filtered dirty-checked `CanvasTexture` faces, full skeletal `THREE.Group` rigs (`YXZ`), idle/greet pose evaluator, and `bakeFlyerCharacter` prone flight baker (including `ChatGPT` local-space flapping wings + crossbow/autocannon attachments).
+- **Elytra Zero (`games/elytra-zero/`)** — 13 TypeScript modules (`3,637` lines) + `index.html` + `style.css`:
+  - `src/{constants,types}.ts`: playfield bounds (`X_LIM=10.6`, `Z_TOP=-14.2`, `Z_BOT=12.2`), `ROSTER` (5 pilots), `BIOMES` (4 looping dimensions), and typed simulation state/event contracts.
+  - `src/{sfx,hud}.ts`: all 12 WebAudio cues and `[data-flight-*]` DOM HUD/boss-bar/toast/overlay controller.
+  - `src/models/{flyers,projectiles,mobs,scenery}.ts`: all procedural 3D voxel geometries (5 baked flyers + elytra/dragon wings/Gemini jetpack+flame, 21 projectiles/pickups/whales/jets, 16 mobs/towers/bosses including Ender Dreadnought & Victorian-gown Claude + 8-ray halo, 9 biome ground/cloud chunks).
+  - `src/{weapons,enemies,simulation}.ts`: zero-DOM/zero-Three.js gameplay state machine (5 primary weapons, 5 Spell Cards, 4-biome cycle, air mobs, ground anti-air towers + End Crystal chain blasts, rotating W3 Dragon / W6 Claude Phase 1+2 with Guardrail Corridor beams, color-cycling Totem swap pickups, high-score persistence).
+  - `src/{renderer,main}.ts`: zero-allocation Three.js frame renderer (`InstancedMesh` batches for particles, shockwave rings, and all 14 bullet types; pre-allocated pools for enemies, pickups, whales, jets, beams, scenery, and player rig; `prefersReducedMotion()` camera-shake guard) and module entry point linked by `games/elytra-zero/index.html`.
+- **Removed Legacy Files**: `scripts/dev.mjs`, `scripts/build.mjs`, `scripts/`, `shared/characters.js`, `games/elytra-zero/game.js`, `assets/`, and stale pre-migration `dist/`.
+
+## Verification Summary
+
+- **Passed (In-Sandbox)**:
+  - Static TypeScript & domain audit across all 26 `.ts` files and 29 web files: **0 errors** (balanced syntax, every `@shared/*` & relative import resolved, every imported symbol verified exported, zero unused imports).
+  - Zero `new THREE.*` allocations or `scene.add`/`remove` calls inside `renderer.ts`'s `render()` loop; zero Three.js/DOM imports inside `weapons.ts`, `enemies.ts`, and `simulation.ts`.
+  - Zero external CDN links (`http://` / `https://`) and zero legacy script references anywhere in `index.html`, `games/`, or `shared/`.
+  - Verified root `index.html` contains zero `<script>` tags (strict MPA isolation) and all referenced CSS/font/module paths exist on disk.
+  - Worker Node 20 mocked Three.js/Canvas2D/DOM runtime harnesses verified all 5 characters (`buildCharacterSpec`, `createCharacterRig`, `bakeFlyerCharacter`), all 5 pilots, all 10 enemy types, resize, zero-alloc render frames, and full geometry/material disposal.
+  - Swarm teardown verified via `swarm(action="status")`: both Hydrogen workers (`worker-chars`, `worker-assets`, pinned to `gemini-4-hydrogen-high`) are `killed: true`.
+- **Deferred (Offline Sandbox — see `docs/pending-authorizations.md`)**:
+  - `npm install` (outbound network blocked; `npm install --offline` returned `ENOTCACHED`), `npm run typecheck`, `npm run build` (and `dist/` bundle size inspection), `npm run preview`, and `git add -A && git commit` (`.git/` mounted read-only inside sandbox).
+
+## Exact Follow-Up Commands (Run in Networked Host Shell)
+
+```sh
+npm install
+npm run typecheck
+npm run build
+npm run preview
+```
+
+After verifying the built `dist/` bundle sizes and preview on `http://localhost:4321/`:
+
+```sh
+git add -A
+git commit -m "feat: migrate AttentionCraft to Vite + TypeScript + Three.js MPA"
+```

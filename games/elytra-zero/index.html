@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111c19" />
+    <title>Elytra Zero · AttentionCraft</title>
+    <link rel="stylesheet" href="/shared/theme.css" />
+    <link rel="stylesheet" href="/games/elytra-zero/style.css" />
+  </head>
+  <body>
+    <header class="site-header shell">
+      <a class="site-brand" href="/">AttentionCraft<span>.</span></a>
+      <span class="overline">GAME 01 / ELYTRA ZERO</span>
+    </header>
+
+    <section class="page-heading shell flight-heading">
+      <a class="back-link" href="/">← Back to AttentionCraft</a>
+      <span class="overline">OVERWORLD → NETHER → SKY → END / 3D VOXEL DANMAKU</span>
+      <h1>Elytra Zero<span>.</span></h1>
+      <p>
+        单自机东方风 3D 方块弹幕射击：拾取变色不死图腾切换角色与武器，释放专属符卡，每 3
+        波轮战末影龙与 Claude！
+      </p>
+    </section>
+
+    <section class="shell flight-shell">
+      <div class="flight-cabinet">
+        <div class="flight-hud">
+          <div class="hud-group">
+            <span class="hud-label">SCORE</span>
+            <strong data-flight-score>000000</strong>
+          </div>
+          <div class="hud-group">
+            <span class="hud-label">BEST</span>
+            <strong data-flight-best>000000</strong>
+          </div>
+          <div class="hud-group">
+            <span class="hud-label">WAVE</span>
+            <strong data-flight-wave>W01·主世界</strong>
+          </div>
+          <div class="hud-group">
+            <span class="hud-label">HULL</span>
+            <strong class="hud-hearts" data-flight-hearts>♥♥♥♥♥</strong>
+          </div>
+          <div class="hud-group">
+            <span class="hud-label">PILOT</span>
+            <strong class="hud-gold" data-flight-char>CHIYO</strong>
+          </div>
+          <div class="hud-actions">
+            <button type="button" class="hud-btn" data-flight-lead>选首发</button>
+            <button type="button" class="hud-btn hud-bomb" data-flight-skill>
+              <span data-flight-skill-label>金锋箭雨 ×2</span>
+            </button>
+            <button type="button" class="hud-btn" data-flight-mute aria-pressed="false">
+              音效
+            </button>
+          </div>
+        </div>
+
+        <div class="flight-stage">
+          <div class="boss-bar" data-flight-boss-bar hidden>
+            <span data-flight-boss-name>ENDER DREADNOUGHT</span>
+            <div class="boss-track">
+              <div class="boss-fill" data-flight-boss-fill></div>
+            </div>
+          </div>
+
+          <div class="flight-toast" data-flight-toast hidden></div>
+
+          <canvas
+            data-flight-canvas
+            width="720"
+            height="900"
+            role="application"
+            aria-label="Elytra Zero 3D 俯视角东方风飞行射击画布"
+          ></canvas>
+
+          <div class="flight-overlay" data-flight-overlay>
+            <div class="flight-overlay-card">
+              <span class="overline">ATTENTIONCRAFT · GAME 01</span>
+              <h2 data-flight-overlay-title>ELYTRA ZERO</h2>
+              <p data-flight-overlay-sub>
+                单自机弹幕挑战 · 看准不死图腾颜色换人 · 空格释放角色专属符卡
+              </p>
+              <button type="button" class="flight-start-btn" data-flight-start>开始挑战</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flight-tokens" aria-label="换人图腾颜色说明">
+          <span><i style="background: #e2bd68"></i>Chiyo · 自瞄连弩</span>
+          <span><i style="background: #eb88b0"></i>nyaruko · 散射弓</span>
+          <span><i style="background: #9d92f2"></i>Gemini · 机炮/空袭</span>
+          <span><i style="background: #eeeaff"></i>ChatGPT · 龙吼激光</span>
+          <span><i style="background: #5cb8f5"></i>DeepSeek · 破片饭团</span>
+        </div>
+
+        <div class="flight-legend">
+          <span>移动：WASD / 方向键 / 鼠标拖动</span>
+          <span>符卡技能：空格 / 右键</span>
+          <span>掉落：不死图腾换人 · 金苹果回血 · 下界之星充能</span>
+          <span>维度循环：主世界 → 下界 → 空岛 → 末地</span>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="/games/elytra-zero/src/main.ts"></script>
+  </body>
+</html>
