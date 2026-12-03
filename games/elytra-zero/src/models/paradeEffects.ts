@@ -1,13 +1,106 @@
-import { createVoxelGeometry } from '@shared/voxel/meshBuilder';
+import { createVoxelGeometry, type VoxelMeshBuilder } from '@shared/voxel/meshBuilder';
 
-// Top-down silhouettes face negative Z. Raised accents keep the outlines legible in flight.
+const ivory = '#ffebbb';
+
+function eyes(b: VoxelMeshBuilder, x: number, y: number, z: number) {
+  for (const side of [-1, 1]) {
+    b.boxCenter(side * x, y, z, 0.14, 0.10, 0.17, ivory);
+    b.boxCenter(side * x, y + 0.055, z - 0.03, 0.08, 0.035, 0.09, '#28223a');
+  }
+}
+
+function runningDinosaur(light: boolean) {
+  const hide = light ? '#8fcb48' : '#df5642';
+  const stripe = light ? '#3e803d' : '#923d46';
+  const width = light ? 0.48 : 0.85;
+  return createVoxelGeometry(b => {
+    b.boxCenter(0, 0.18, 0, width, 0.52, 1.05, hide);
+    b.boxCenter(0, 0.39, -0.57, width * 0.72, 0.46, 0.53, hide);
+    b.boxCenter(0, 0.53, -0.93, width * 0.91, 0.35, 0.61, hide);
+    b.boxCenter(0, 0.27, -0.95, width * 0.75, 0.10, 0.46, '#f0b16d');
+    eyes(b, width * 0.29, 0.71, -0.84);
+    for (const side of [-1, 1]) {
+      b.boxCenter(side * width * 0.31, 0.34, -1.13, 0.075, 0.14, 0.08, ivory);
+      b.boxCenter(side * width * 0.54, 0, 0.24 * side, 0.25, 0.52, 0.43, stripe);
+      b.boxCenter(side * width * 0.54, -0.23, 0.24 * side - 0.17, 0.24, 0.14, 0.39, hide);
+      b.boxCenter(side * width * 0.62, 0.18, -0.40, 0.13, 0.12, 0.33, hide);
+    }
+    for (let i = 0; i < 5; i++) {
+      const w = width * (0.72 - 0.12 * i);
+      b.boxCenter(0.045 * i, 0.22 + 0.035 * i, 0.51 + 0.18 * i, w, w * 0.72, 0.30, i % 2 ? stripe : hide);
+    }
+    // Three tapered claw streaks follow the hind feet.
+    for (let claw = 0; claw < 3; claw++) {
+      for (let step = 0; step < 3; step++) {
+        const x = -width * 0.58 + claw * 0.14 + 0.045 * step;
+        b.boxCenter(x, -0.13, 0.50 + step * 0.22 + claw * 0.08,
+          0.065 - step * 0.016, 0.035, 0.25,
+          light ? '#c8f97c' : '#ff9a68', 0.42);
+      }
+    }
+    for (let i = 0; i < 3; i++) b.boxCenter(0, 0.45, i * 0.28 - 0.25, width * 0.76, 0.05, 0.10, stripe);
+  });
+}
+
+function dragon() {
+  return createVoxelGeometry(b => {
+    for (let i = 0; i < 17; i++) {
+      const x = 0.53 * Math.sin(i * 0.39);
+      const y = 0.18 * Math.sin(i * 0.47);
+      const z = -1.1 + i * 0.17;
+      const w = 0.46 - i * 0.018;
+      b.boxCenter(x, y, z, w, w * 0.83, 0.31, i % 3 ? '#ffc34e' : '#df8331');
+      b.boxCenter(x, y + w * 0.46, z, w * 0.35, 0.13, 0.13, '#e85632');
+    }
+    b.boxCenter(0, 0.14, -1.24, 0.64, 0.40, 0.55, '#ffbb3b');
+    b.boxCenter(0, 0.08, -1.58, 0.44, 0.22, 0.38, '#ffdc80');
+    eyes(b, 0.22, 0.35, -1.37);
+    for (const side of [-1, 1]) {
+      b.boxCenter(side * 0.27, 0.48, -1.10, 0.10, 0.36, 0.14, ivory);
+      b.boxCenter(side * 0.33, 0.62, -1.00, 0.20, 0.10, 0.24, ivory);
+      b.boxCenter(side * 0.40, 0.08, -1.51, 0.47, 0.06, 0.07, '#fff1a6');
+    }
+  });
+}
+
+function wingedOrMarine(marine: boolean) {
+  const hide = marine ? '#158ca0' : '#468cd2';
+  return createVoxelGeometry(b => {
+    b.boxCenter(0, 0.14, 0, 0.47, 0.35, 1.02, hide);
+    b.boxCenter(0, 0.22, -0.64, 0.34, 0.28, 0.44, hide);
+    b.boxCenter(0, 0.18, -0.98, 0.19, 0.14, 0.41, marine ? '#a3eee3' : ivory);
+    eyes(b, 0.11, 0.36, -0.68);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const dx = marine ? 0.105 : 0.22;
+        b.boxCenter(side * (0.23 + dx * i), 0.13 + 0.03 * i, i * 0.095,
+          dx * 1.65, 0.11, 0.62 - i * 0.115, i === 4 ? '#acedea' : hide);
+        if (!marine) b.boxCenter(side * (0.23 + dx * i), 0.20 + 0.03 * i, i * 0.15 - 0.20, dx * 1.4, 0.06, 0.12, '#a0daff');
+      }
+    }
+    for (let i = 0; i < 4; i++) b.boxCenter(i * 0.045, 0.12, 0.55 + 0.16 * i, 0.28 - i * 0.05, 0.16, 0.26, hide);
+    if (marine) b.boxCenter(0.12, 0.14, 1.17, 0.58, 0.10, 0.16, '#57c7c4');
+  });
+}
+
+function armored() {
+  return createVoxelGeometry(b => {
+    b.boxCenter(0, 0.12, 0, 0.91, 0.42, 1.16, '#ba884a');
+    b.boxCenter(0, 0.16, -0.74, 0.49, 0.28, 0.39, '#dba557');
+    eyes(b, 0.16, 0.30, -0.80);
+    for (const side of [-1, 1]) {
+      for (const z of [-0.37, 0.36]) b.boxCenter(side * 0.44, -0.07, z, 0.26, 0.36, 0.32, '#89683e');
+      for (let i = 0; i < 4; i++) {
+        b.boxCenter(side * 0.23, 0.36, i * 0.24 - 0.38, 0.30, 0.17, 0.22, i % 2 ? '#e9af60' : '#d39a52');
+        b.boxCenter(side * 0.48, 0.24, i * 0.24 - 0.38, 0.20, 0.14, 0.12, ivory);
+      }
+    }
+    b.boxCenter(0.12, 0.10, 0.80, 0.22, 0.17, 0.57, '#b18447');
+    b.boxCenter(0.22, 0.13, 1.11, 0.53, 0.31, 0.38, '#ecbf76');
+  });
+}
+
 const shapes = {
-  rex: ['..ataa..','..aaaa..','..aaat..','...aa...','.aaaaa..','..aaaat.','.aaaaa..','.aa.aa..','....aa..','.....aa.'],
-  pterosaur: ['....t....','....a....','....a....','ta.aaa.at','.aaaaaaa.','..aaaaa..','...tat...','....a....'],
-  mosasaur: ['...aa...','..ataa..','..aaaa..','taaaaat.','.aaaaa..','...aaa..','....aa..','.....aa.','....ta..'],
-  dragon: ['.t..t...','.aaaa...','.atta...','...aa...','....aa..','.....at.','....aa..','..aaa...','.at.....','..aa....','...t....'],
-  ankylosaur: ['...aa...','..aaaa..','.taatat.','aattttaa','.ataata.','aaataaaa','...aa...','....aa..','.....tt.','.....tt.'],
-  raptor: ['..taa..','..aaa..','...a...','..aaaa.','...aa..','..aaa..','.ta.aa.','.....aa'],
   spine: ['..t..','..t..','.ata.','.aaa.','..a..'],
   envelope: ['aaaaaaa','attaata','aaattaa','aaatbaa','aaaaaaa'],
   goldBread: ['..ttt..','.taaat.','taataat','tatatat','taataat','.taaat.','..ttt..'],
@@ -18,7 +111,9 @@ function stamp(rows: string[], hide: string, accent: string, size = 0.17) {
       for (let x = 0; x < row.length; x++) {
         const cell = row[x];
         if (cell === '.') continue;
-        b.boxCenter((x - (row.length - 1) / 2) * size, 0, (z - (rows.length - 1) / 2) * size,
+        const px = (x - (row.length - 1) / 2) * size;
+        const pz = (z - (rows.length - 1) / 2) * size;
+        b.boxCenter(px, 0, pz,
           size, cell === 'a' ? 0.19 : 0.29, size, cell === 'a' ? hide : accent);
       }
     });
@@ -26,14 +121,20 @@ function stamp(rows: string[], hide: string, accent: string, size = 0.17) {
 }
 export function createParadeEffects() {
   return {
-    rex: stamp(shapes.rex, '#e75a46', '#ffcb8e'),
-    pterosaur: stamp(shapes.pterosaur, '#548fe4', '#a9faff'),
-    mosasaur: stamp(shapes.mosasaur, '#18859e', '#80f4e3'),
-    dragon: stamp(shapes.dragon, '#ffb841', '#ffed91', 0.32),
-    ankylosaur: stamp(shapes.ankylosaur, '#aa713d', '#ffcd80'),
-    raptor: stamp(shapes.raptor, '#84c457', '#ebfbb0', 0.14),
+    rex: runningDinosaur(false),
+    raptor: runningDinosaur(true),
+    dragon: dragon(),
+    pterosaur: wingedOrMarine(false),
+    mosasaur: wingedOrMarine(true),
+    ankylosaur: armored(),
     spine: stamp(shapes.spine, '#ae72ca', '#ffecb9', 0.12),
     envelope: stamp(shapes.envelope, '#dc343c', '#ffc956'),
+    clawMark: createVoxelGeometry(b => {
+      for (const x of [-0.30, 0, 0.30]) {
+        b.boxCenter(x, 0.45, 0, 0.10, 0.07, 1.9, '#a9f554', 0.65);
+        b.boxCenter(x + 0.03, 0.50, -0.85, 0.06, 0.05, 0.65, '#efffc3', 0.75);
+      }
+    }),
     goldBread: stamp(shapes.goldBread, '#f5ab31', '#fff095'),
   };
 }

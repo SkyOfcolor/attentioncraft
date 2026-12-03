@@ -1,4 +1,4 @@
-import type { BiomeSpec, RgbTuple, RosterEntry } from './types';
+import type { BiomeId, BiomeSpec, PortalKind, RgbTuple, RosterEntry } from './types';
 
 export const X_LIM = 10.6;
 export const Z_TOP = -14.2;
@@ -14,7 +14,7 @@ const pilots = [
   {
     id: 'Chiyo',
     label: 'CHIYO',
-    skillName: '金锋箭雨',
+    skillName: '折跃箭阵',
     tokenHex: '#e2bd68',
     tokenRgb: hexToSrgbTuple('#e2bd68'),
     hasDragonWings: false,
@@ -22,7 +22,7 @@ const pilots = [
     weapon: 'crossbow',
   },
   {
-    id: 'nyaruko',
+    id: 'Nyaruko',
     label: 'NYARUKO',
     skillName: '猫猫领域',
     tokenHex: '#eb88b0',
@@ -44,7 +44,7 @@ const pilots = [
   {
     id: 'ChatGPT',
     label: 'CHATGPT',
-    skillName: '真·龙息炮',
+    skillName: '吞星龙息球',
     tokenHex: '#eeeaff',
     tokenRgb: hexToSrgbTuple('#eeeaff'),
     hasDragonWings: true,
@@ -78,44 +78,60 @@ export const BIOMES: readonly BiomeSpec[] = [
   {
     id: 'overworld',
     name: '主世界',
-    sky: [0.09, 0.16, 0.14],
-    fog: [0.1, 0.18, 0.16],
+    surface: 'ocean',
+    sky: [0.075, 0.175, 0.215],
+    fog: [0.09, 0.22, 0.27],
     cloudTint: [1.0, 1.0, 1.0],
-    cloudAlpha: 0.72,
+    cloudAlpha: 0.68,
     terrains: ['groundOverworldA', 'groundOverworldB'],
-    groundY: -9.8,
+    groundY: -10.2,
   },
   {
     id: 'nether',
     name: '下界',
-    sky: [0.17, 0.055, 0.055],
-    fog: [0.22, 0.07, 0.06],
-    cloudTint: [0.45, 0.24, 0.24],
-    cloudAlpha: 0.42,
+    surface: 'lava',
+    sky: [0.19, 0.052, 0.045],
+    fog: [0.27, 0.085, 0.05],
+    cloudTint: [0.48, 0.25, 0.22],
+    cloudAlpha: 0.4,
     terrains: ['groundNetherA', 'groundNetherB'],
-    groundY: -10.2,
+    groundY: -10.4,
   },
   {
     id: 'sky',
     name: '空岛',
-    sky: [0.068, 0.115, 0.118],
-    fog: [0.08, 0.14, 0.14],
+    surface: 'void',
+    sky: [0.16, 0.29, 0.38],
+    fog: [0.26, 0.42, 0.52],
     cloudTint: [1.0, 1.0, 1.0],
-    cloudAlpha: 0.8,
+    cloudAlpha: 0.88,
     terrains: ['islandA', 'islandB'],
     groundY: -11.5,
   },
   {
     id: 'end',
     name: '末地',
-    sky: [0.085, 0.052, 0.135],
-    fog: [0.1, 0.06, 0.16],
-    cloudTint: [0.52, 0.36, 0.68],
-    cloudAlpha: 0.34,
+    surface: 'void',
+    sky: [0.032, 0.045, 0.082],
+    fog: [0.068, 0.052, 0.135],
+    cloudTint: [0.42, 0.34, 0.62],
+    cloudAlpha: 0.28,
     terrains: ['groundEndA', 'groundEndB'],
     groundY: -11.0,
   },
 ];
+
+export const PORTAL_LABELS: Record<PortalKind, string> = {
+  nether: '下界传送门',
+  aether: '以太萤石水门',
+  end: '末地传送门',
+};
+
+export function resolvePortalKind(from: BiomeId, to: BiomeId): PortalKind {
+  if (to === 'nether' || (from === 'nether' && to === 'overworld')) return 'nether';
+  if (to === 'sky' || (from === 'sky' && to === 'overworld')) return 'aether';
+  return 'end';
+}
 
 export function getBiomeForWave(wave: number): BiomeSpec {
   return BIOMES[Math.floor((Math.max(1, wave) - 1) / 3) % BIOMES.length];

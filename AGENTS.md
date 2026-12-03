@@ -18,7 +18,7 @@ Constraints and non-obvious rules for AI agents working in this repository.
 - Do not attach new globals to `window` (except maintaining `window.ChiyoCharacters` while legacy non-module scripts still reference it).
 - Avoid per-frame heap allocations (`new THREE.Vector3()`, `new Float32Array()`, temporary arrays/closures) inside hot `requestAnimationFrame` loops; reuse module-scoped scratch objects and prefer `InstancedMesh` or merged geometries for dense voxel/bullet scenes.
 - Voxel and pixel-art textures must use `THREE.NearestFilter` (`magFilter` and `minFilter`) and `THREE.SRGBColorSpace` to preserve crisp pixel edges and accurate colors; convert hex strings via a reusable `THREE.Color` when writing custom vertex color `BufferAttribute`s so linear-to-sRGB output does not wash out palettes.
-- Shared character IDs are exact and case-sensitive: `'Chiyo'`, `'nyaruko'`, `'Gemini'`, `'ChatGPT'`, `'DeepSeek'`.
+- Shared character IDs are exact and case-sensitive: `'Chiyo'`, `'Nyaruko'`, `'Gemini'`, `'ChatGPT'`, `'DeepSeek'`.
 
 ## UX, Input & Audio
 

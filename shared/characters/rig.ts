@@ -179,7 +179,7 @@ export function bakeFlyerCharacter(
     }
   }
 
-  // Add 3D Crossbow (Chiyo/nyaruko) or Dual Starlight Autocannon (Gemini)
+  // Add 3D Crossbow (Chiyo/Nyaruko) or Dual Starlight Autocannon (Gemini)
   if (opts.hasCrossbow) {
     const bowAccent = opts.bowAccent || '#e2bd68';
     bodyBuilder.boxCenter(0, 0.12, -1.92, 1.18, 0.14, 0.16, '#7a5230');

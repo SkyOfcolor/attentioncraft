@@ -30,6 +30,8 @@ export interface ProjectileGeometries extends ReturnType<typeof createParadeEffe
   pickupApple: THREE.BufferGeometry;
   cube: THREE.BufferGeometry;
   laserBeam: THREE.BufferGeometry;
+  energyOrbCore: THREE.BufferGeometry;
+  energyOrbShell: THREE.BufferGeometry;
 }
 
 function createArrowGeometry(
@@ -54,6 +56,10 @@ function createDinosaur(horned: boolean): THREE.BufferGeometry {
     b.boxCenter(0, 0, 0.72, 0.23, 0.23, 0.62, hide);
     for (const x of [-0.25, 0.25]) {
       for (const z of [-0.32, 0.32]) b.boxCenter(x, -0.27, z, 0.19, 0.29, 0.2, hide);
+    }
+    for (const x of [-0.17, 0.17]) {
+      b.boxCenter(x, 0.30, -0.70, 0.12, 0.06, 0.14, '#fff1bd');
+      b.boxCenter(x, 0.34, -0.72, 0.07, 0.04, 0.08, '#252239');
     }
     if (horned) {
       b.boxCenter(0, 0.23, -0.44, 0.9, 0.46, 0.21, '#32997c');
@@ -193,6 +199,24 @@ export function createProjectileGeometries(): ProjectileGeometries {
     }),
     laserBeam: createVoxelGeometry((b) => {
       b.boxCenter(0, 0, -0.5, 1, 0.35, 1, '#ffffff', 1.0);
+    }),
+    energyOrbCore: createVoxelGeometry((b) => {
+      b.boxCenter(0, 0, 0, 1.15, 1.15, 1.15, '#ffffff', 1.0);
+      b.boxCenter(0, 0, 0, 1.7, 0.9, 0.9, '#e4d4ff', 0.95);
+      b.boxCenter(0, 0, 0, 0.9, 1.7, 0.9, '#e4d4ff', 0.95);
+      b.boxCenter(0, 0, 0, 0.9, 0.9, 1.7, '#e4d4ff', 0.95);
+    }),
+    energyOrbShell: createVoxelGeometry((b) => {
+      // 4 equatorial frame bars
+      b.boxCenter(0, 0, -1.06, 2.24, 0.2, 0.2, '#a87eff', 0.88);
+      b.boxCenter(0, 0, 1.06, 2.24, 0.2, 0.2, '#a87eff', 0.88);
+      b.boxCenter(-1.06, 0, 0, 0.2, 0.2, 1.92, '#d0b2ff', 0.88);
+      b.boxCenter(1.06, 0, 0, 0.2, 0.2, 1.92, '#d0b2ff', 0.88);
+      // 4 meridian frame bars
+      b.boxCenter(0, 1.06, 0, 2.24, 0.2, 0.2, '#d0b2ff', 0.88);
+      b.boxCenter(0, -1.06, 0, 2.24, 0.2, 0.2, '#d0b2ff', 0.88);
+      b.boxCenter(-1.06, 0, 0, 0.2, 1.92, 0.2, '#a87eff', 0.88);
+      b.boxCenter(1.06, 0, 0, 0.2, 1.92, 0.2, '#a87eff', 0.88);
     }),
   };
 }

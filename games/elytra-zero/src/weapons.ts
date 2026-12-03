@@ -34,6 +34,43 @@ export function spawnParticles(
   }
 }
 
+export function applyEnemyDamage(enemy: Enemy, baseDmg: number): number {
+  const dealt = baseDmg * (enemy.weakenTimer > 0 ? 1.35 : 1.0);
+  enemy.hp -= dealt;
+  return dealt;
+}
+
+export function triggerResonanceBurst(
+  state: SimulationState,
+  events: SimulationEvents,
+  enemy: Enemy,
+): void {
+  for (const other of state.enemies) {
+    if (Math.hypot(other.x - enemy.x, other.z - enemy.z) < other.radius + 3.2) {
+      applyEnemyDamage(other, 4.8);
+      other.flash = Math.max(other.flash, 0.14);
+    }
+  }
+  for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+    const eb = state.enemyBullets[i];
+    if (Math.hypot(eb.x - enemy.x, eb.z - enemy.z) < 3.2) {
+      state.enemyBullets.splice(i, 1);
+    }
+  }
+  state.shockwaves.push({
+    x: enemy.x,
+    z: enemy.z,
+    r: 0.5,
+    maxR: 3.6,
+    life: 0.32,
+    tint: [0.92, 0.58, 0.92],
+  });
+  spawnParticles(state, enemy.x, 0.25, enemy.z, '#ff7da8', 6, 8);
+  spawnParticles(state, enemy.x, 0.25, enemy.z, '#68dcff', 6, 8);
+  events.onSfx('explode');
+  enemy.resonanceCd = 0.9;
+}
+
 export function detonateOnigiri(
   state: SimulationState,
   events: SimulationEvents,
@@ -54,7 +91,7 @@ export function detonateOnigiri(
 
   for (const e of state.enemies) {
     if (Math.hypot(e.x - x, e.z - z) < e.radius + 3.2) {
-      e.hp -= 1.8;
+      applyEnemyDamage(e, 1.8);
       e.flash = 0.12;
     }
   }
@@ -78,6 +115,8 @@ export function triggerPlayerSkill(state: SimulationState, events: SimulationEve
 
   const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
   if (!ch.skillName) return;
+  if (ch.id === 'ChatGPT' && state.player.gptOrbCharge > 0) return;
+
   state.player.skills--;
   state.shake = 0.45;
   events.onToast(`✦ 符卡发动：${ch.label} · ${ch.skillName}`);
@@ -95,33 +134,54 @@ export function triggerPlayerSkill(state: SimulationState, events: SimulationEve
       life: 0.45,
       tint: [0.95, 0.82, 0.42],
     });
-    for (let i = 0; i < 15; i++) {
-      const a = -0.85 + (i / 14) * 1.7;
+    for (let i = 0; i < 8; i++) {
+      const a = -1.05 + (i / 7) * 2.1;
       state.bullets.push({
         x: state.player.x,
         z: state.player.z - 1.2,
-        vx: Math.sin(a) * 34,
-        vz: -Math.cos(a) * 34,
-        dmg: 3.2,
+        vx: Math.sin(a) * 38,
+        vz: -Math.cos(a) * 38,
+        dmg: 3.4,
         mesh: 'arrowGold',
-        pierce: 3,
+        pierce: 99,
+        bouncesLeft: 3,
+        ttl: 3.2,
+        sliceEnemyBullets: true,
+        goldenTrail: true,
       });
     }
     spawnParticles(state, state.player.x, 0.3, state.player.z, '#ffe26a', 20, 11);
-  } else if (ch.id === 'nyaruko') {
+  } else if (ch.id === 'Nyaruko') {
     events.onSfx('skill');
-    state.enemyBullets = [];
-    state.player.overdrive = 4.2;
-    state.shockwaves.push({
-      x: state.player.x,
-      z: state.player.z,
-      r: 1,
-      maxR: 22,
-      life: 0.55,
-      tint: [0.95, 0.55, 0.78],
-    });
-    spawnParticles(state, state.player.x, 0.3, state.player.z, '#ff7da8', 18, 12);
-    spawnParticles(state, state.player.x, 0.3, state.player.z, '#68dcff', 18, 12);
+    state.enemyBullets = state.enemyBullets.filter(
+      (eb) => Math.hypot(eb.x - state.player.x, eb.z - state.player.z) > 6.5,
+    );
+    state.player.catDomainTimer = 4.5;
+    state.shockwaves.push(
+      {
+        x: state.player.x,
+        z: state.player.z,
+        r: 1,
+        maxR: 10,
+        life: 0.45,
+        tint: [0.95, 0.55, 0.78],
+      },
+      {
+        x: state.player.x,
+        z: state.player.z,
+        r: 1,
+        maxR: 12,
+        life: 0.55,
+        tint: [0.42, 0.82, 1.0],
+      },
+    );
+    spawnParticles(state, state.player.x, 0.3, state.player.z, '#ff7da8', 16, 12);
+    spawnParticles(state, state.player.x, 0.3, state.player.z, '#68dcff', 16, 12);
+    for (const e of state.enemies) {
+      if (e.slowTimer > 0 && e.weakenTimer > 0) {
+        triggerResonanceBurst(state, events, e);
+      }
+    }
   } else if (ch.id === 'Gemini') {
     events.onSfx('airstrike');
     state.enemyBullets = [];
@@ -141,9 +201,11 @@ export function triggerPlayerSkill(state: SimulationState, events: SimulationEve
     spawnParticles(state, state.player.x, 0.3, state.player.z, '#7ce8ff', 20, 11);
   } else if (ch.id === 'ChatGPT') {
     events.onSfx('skill');
-    state.player.dragonBeam = 2.4;
-    state.player.invuln = Math.max(state.player.invuln, 1.0);
-    spawnParticles(state, state.player.x, 0.3, state.player.z - 1.2, '#ede6ff', 22, 11);
+    state.player.gptOrbCharge = 2.0;
+    state.player.gptOrbAbsorbed = 0;
+    state.player.dragonBeam = 0;
+    state.player.invuln = Math.max(state.player.invuln, 2.3);
+    spawnParticles(state, state.player.x, 0.3, state.player.z - 2.2, '#ede6ff', 18, 10);
   } else if (ch.id === 'DeepSeek') {
     events.onSfx('whale');
     state.whales.push({
@@ -175,26 +237,16 @@ export function firePrimaryWeapon(
   const od = state.player.overdrive > 0 ? 1.45 : 1.0;
 
   if (ch.weapon === 'laser') {
+    if (state.player.gptOrbCharge > 0) return;
     state.player.laserTickCd -= dt;
     if (state.player.laserTickCd <= 0) {
-      const isSuper = state.player.dragonBeam > 0;
-      const halfW = isSuper ? 2.6 : 0.9;
-      const tickDmg = (isSuper ? 0.95 : 0.38) * od;
+      const halfW = 0.9;
+      const tickDmg = 0.38 * od;
       let hitAny = false;
-
-      if (isSuper) {
-        for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
-          const eb = state.enemyBullets[i];
-          if (eb.z < state.player.z && Math.abs(eb.x - state.player.x) < halfW + 0.45) {
-            spawnParticles(state, eb.x, 0.2, eb.z, '#e8dcff', 2, 4);
-            state.enemyBullets.splice(i, 1);
-          }
-        }
-      }
 
       for (const e of state.enemies) {
         if (e.z < state.player.z - 0.3 && Math.abs(e.x - state.player.x) < e.radius + halfW) {
-          e.hp -= tickDmg;
+          applyEnemyDamage(e, tickDmg);
           e.flash = 0.05;
           hitAny = true;
           if (Math.random() < 0.4) {
@@ -242,42 +294,52 @@ export function firePrimaryWeapon(
         dirZ = dz / l;
       }
     }
-    const perpX = -dirZ * 0.34;
-    const perpZ = dirX * 0.34;
     const spd = 36;
     state.bullets.push({
-      x: x - perpX,
-      z: z - perpZ,
+      x,
+      z,
       vx: dirX * spd,
       vz: dirZ * spd,
-      dmg: 1.3,
+      dmg: state.player.overdrive > 0 ? 2.5 : 2.1,
       mesh: 'arrowGold',
     });
-    state.bullets.push({
-      x: x + perpX,
-      z: z + perpZ,
-      vx: dirX * spd,
-      vz: dirZ * spd,
-      dmg: 1.3,
-      mesh: 'arrowGold',
-    });
-    if (state.player.overdrive > 0) {
-      state.bullets.push({
-        x,
-        z,
-        vx: dirX * (spd + 2),
-        vz: dirZ * (spd + 2),
-        dmg: 1.2,
-        mesh: 'arrowGold',
-      });
-    }
     state.player.fireCd = 0.165 / od;
   } else if (ch.weapon === 'spread') {
     events.onSfx('arrow');
-    state.bullets.push({ x, z: z - 0.15, vx: 0, vz: -35, dmg: 1.0, mesh: 'arrowRose' });
-    state.bullets.push({ x: x - 0.3, z, vx: -5.4, vz: -33, dmg: 0.95, mesh: 'arrowRose' });
-    state.bullets.push({ x: x + 0.3, z, vx: 5.4, vz: -33, dmg: 0.95, mesh: 'arrowSky' });
-    state.player.fireCd = 0.15 / od;
+    const inDomain = state.player.catDomainTimer > 0;
+    const amp = inDomain ? 1.65 : 1.15;
+    const domainRate = inDomain ? 1.3 : 1.0;
+    state.bullets.push({
+      x,
+      z,
+      vx: 0,
+      vz: -34,
+      dmg: 1.05,
+      mesh: 'arrowSky',
+      waveOriginX: x,
+      waveSign: 1,
+      waveAmp: amp,
+      waveFreq: 13.5,
+      waveAge: 0,
+      waveNodesTriggered: 0,
+      applySlow: 2.6,
+    });
+    state.bullets.push({
+      x,
+      z,
+      vx: 0,
+      vz: -34,
+      dmg: 1.15,
+      mesh: 'arrowRose',
+      waveOriginX: x,
+      waveSign: -1,
+      waveAmp: amp,
+      waveFreq: 13.5,
+      waveAge: 0,
+      waveNodesTriggered: 0,
+      applyWeaken: 2.8,
+    });
+    state.player.fireCd = 0.175 / (od * domainRate);
   } else if (ch.weapon === 'cannon') {
     events.onSfx('cannon');
     state.bullets.push({
