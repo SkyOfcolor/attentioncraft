@@ -18,7 +18,7 @@ export function drawFaceCanvas(
   id: CharacterId,
   expr: CharacterExpression,
 ): void {
-  const cat = id === 'nyaruko';
+  const cat = id === 'Nyaruko';
   const gem = id === 'Gemini';
   const gpt = id === 'ChatGPT';
   const ds = id === 'DeepSeek';

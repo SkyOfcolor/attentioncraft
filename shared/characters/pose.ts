@@ -10,7 +10,7 @@ export function evaluatePose(
   time: number,
   state: PoseInputState = {},
 ): PoseState {
-  const cat = id === 'nyaruko';
+  const cat = id === 'Nyaruko';
   const gem = id === 'Gemini';
   const gpt = id === 'ChatGPT';
   const ds = id === 'DeepSeek';

@@ -4,7 +4,7 @@ import { createVoxelGeometry } from '@shared/voxel/meshBuilder';
 
 export interface FlyerGeometries {
   Chiyo: THREE.BufferGeometry;
-  nyaruko: THREE.BufferGeometry;
+  Nyaruko: THREE.BufferGeometry;
   Gemini: THREE.BufferGeometry;
   ChatGPT: THREE.BufferGeometry;
   DeepSeek: THREE.BufferGeometry;
@@ -23,14 +23,14 @@ export interface FlyerGeometries {
  */
 export function createFlyerGeometries(): FlyerGeometries {
   const chiyo = bakeFlyerCharacter('Chiyo', { hasCrossbow: true, bowAccent: '#d2ae72' });
-  const nyaruko = bakeFlyerCharacter('nyaruko', { hasCrossbow: true, bowAccent: '#78b6dc' });
+  const nyaruko = bakeFlyerCharacter('Nyaruko', { hasCrossbow: true, bowAccent: '#78b6dc' });
   const gemini = bakeFlyerCharacter('Gemini', { hasCannon: true });
   const chatgpt = bakeFlyerCharacter('ChatGPT', { hasCrossbow: false });
   const deepseek = bakeFlyerCharacter('DeepSeek', { hasCrossbow: false });
 
   return {
     Chiyo: chiyo.body,
-    nyaruko: nyaruko.body,
+    Nyaruko: nyaruko.body,
     Gemini: gemini.body,
     ChatGPT: chatgpt.body,
     DeepSeek: deepseek.body,

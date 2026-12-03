@@ -5,7 +5,7 @@ import type { BoneSpec, CharacterId, CharacterSpec, Vec3Tuple } from './types';
  * Build the 3D skeletal voxel specification for one of the 5 AttentionCraft characters.
  */
 export function buildCharacterSpec(id: CharacterId): CharacterSpec {
-  const cat = id === 'nyaruko';
+  const cat = id === 'Nyaruko';
   const gem = id === 'Gemini';
   const gpt = id === 'ChatGPT';
   const ds = id === 'DeepSeek';

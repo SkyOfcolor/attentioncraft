@@ -4,7 +4,7 @@ A modular collection of Minecraft-style 3D voxel mini-games featuring AI compani
 
 ## Games
 
-- **Elytra Zero** (`/games/elytra-zero/`): Top-down 3D voxel Touhou-style danmaku shooter. Swap between 5 characters (`Chiyo`, `nyaruko`, `Gemini`, `ChatGPT`, `DeepSeek`) via color-cycling Totems of Undying, cast unique Spell Cards, and battle across 4 looping dimensions (Overworld → Nether → Sky Islands → The End) against Ender Dreadnought and Claude.
+- **Elytra Zero** (`/games/elytra-zero/`): Top-down 3D voxel Touhou-style danmaku shooter. Swap between 5 characters (`Chiyo`, `Nyaruko`, `Gemini`, `ChatGPT`, `DeepSeek`) via color-cycling Totems of Undying, cast unique Spell Cards, and battle across 4 looping dimensions (Overworld → Nether → Sky Islands → The End) against Ender Dreadnought and Claude.
 
 ## Local Development
 

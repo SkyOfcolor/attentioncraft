@@ -6,7 +6,7 @@ import {
   type VoxelMaterialOptions,
   type VoxelShaderMaterial,
 } from '@shared/voxel/materials';
-import { getBiomeForWave, ROSTER } from './constants';
+import { BIOMES, getBiomeForWave, ROSTER } from './constants';
 import { createFlyerGeometries } from './models/flyers';
 import { createMobGeometries } from './models/mobs';
 import { createProjectileGeometries, disposeGeometries } from './models/projectiles';
@@ -35,9 +35,15 @@ const MAX_SHOCKWAVES = 16;
 const SHOCKWAVE_SEGMENTS = 12;
 const MAX_PARTICLES = 512;
 const MAX_BULLETS_PER_TYPE = 256;
+const MAX_ENERGY_ORBS = 4;
+const SURFACE_TILE_COUNT = 4;
+const TILE_DEPTH = 32;
 
 const SHADOW_TINT: RgbTuple = [0.05, 0.08, 0.08];
 const WHITE_TINT: RgbTuple = [1, 1, 1];
+const SLOW_TINT: RgbTuple = [0.76, 0.94, 1.15];
+const WEAKEN_TINT: RgbTuple = [1.15, 0.80, 0.94];
+const RESONANCE_TINT: RgbTuple = [1.08, 0.84, 1.18];
 const LASER_SUPER_OUTER: RgbTuple = [0.85, 0.65, 1.0];
 const LASER_NORMAL_OUTER: RgbTuple = [0.82, 0.76, 1.0];
 const LASER_INNER: RgbTuple = [1.0, 0.98, 1.0];
@@ -123,12 +129,34 @@ interface ShockwaveRingSlot {
   mat: VoxelShaderMaterial;
 }
 
+interface EnergyOrbSlot {
+  group: THREE.Group;
+  core: THREE.Mesh;
+  shell: THREE.Mesh;
+}
+
+const BASE_CAMERA_FOV_DEG = 42;
+const BASE_CAMERA_ASPECT = 0.8; // 4:5 vertical arcade playfield
+const BASE_TAN_HALF_V = Math.tan(((BASE_CAMERA_FOV_DEG * Math.PI) / 180) * 0.5);
+const MIN_TAN_HALF_H = BASE_TAN_HALF_V * BASE_CAMERA_ASPECT;
+
+function computeCameraFov(aspect: number): number {
+  if (aspect >= BASE_CAMERA_ASPECT) return BASE_CAMERA_FOV_DEG;
+  const tanHalfV = MIN_TAN_HALF_H / Math.max(0.35, aspect);
+  return (Math.atan(tanHalfV) * 2 * 180) / Math.PI;
+}
+
 /**
  * Create the Three.js renderer for Elytra Zero with pre-allocated object pools and InstancedMesh batches.
  */
 export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, stage.aspect, 1, 120);
+  const camera = new THREE.PerspectiveCamera(
+    computeCameraFov(stage.aspect),
+    stage.aspect,
+    1,
+    120,
+  );
   camera.position.set(0, 36.5, 11.2);
   camera.lookAt(0, 0, -1.2);
 
@@ -146,6 +174,25 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   const projGeoms = createProjectileGeometries();
   const mobGeoms = createMobGeometries();
   const sceneryGeoms = createSceneryGeometries();
+
+  const surfaceMat = trackMat();
+  const surfacePool: THREE.Mesh[] = [];
+  for (let i = 0; i < SURFACE_TILE_COUNT; i++) {
+    const mesh = new THREE.Mesh(sceneryGeoms.oceanSurface, surfaceMat);
+    mesh.visible = false;
+    scene.add(mesh);
+    surfacePool.push(mesh);
+  }
+
+  const portalFrameMat = trackMat();
+  const portalCoreMat = trackMat({ transparent: true, depthWrite: false, opacity: 0.78 });
+  const portalGroup = new THREE.Group();
+  portalGroup.visible = false;
+  const portalFrameMesh = new THREE.Mesh(sceneryGeoms.portalNetherFrame, portalFrameMat);
+  const portalCoreMesh = new THREE.Mesh(sceneryGeoms.portalNetherCore, portalCoreMat);
+  portalGroup.add(portalFrameMesh);
+  portalGroup.add(portalCoreMesh);
+  scene.add(portalGroup);
 
   const islandMat = trackMat();
   const islandPool: THREE.Mesh[] = [];
@@ -307,6 +354,75 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   laserInnerMesh.visible = false;
   scene.add(laserInnerMesh);
 
+  // Nyaruko Cat Domain interference rings (R = 8.5)
+  const catDomainGroup = new THREE.Group();
+  catDomainGroup.position.set(0, 0.08, 0);
+  catDomainGroup.rotation.x = -Math.PI / 2;
+  catDomainGroup.visible = false;
+
+  const catDomainDiscGeom = new THREE.CircleGeometry(8.5, 48);
+  const catDomainDiscMat = new THREE.MeshBasicMaterial({
+    color: 0xa88cff,
+    transparent: true,
+    opacity: 0.08,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const catDomainDiscMesh = new THREE.Mesh(catDomainDiscGeom, catDomainDiscMat);
+
+  const catDomainOuterGeom = new THREE.RingGeometry(7.95, 8.5, 48);
+  const catDomainOuterMat = new THREE.MeshBasicMaterial({
+    color: 0x68dcff,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const catDomainOuterMesh = new THREE.Mesh(catDomainOuterGeom, catDomainOuterMat);
+
+  const catDomainInnerGeom = new THREE.RingGeometry(6.95, 7.45, 48);
+  const catDomainInnerMat = new THREE.MeshBasicMaterial({
+    color: 0xff7da8,
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const catDomainInnerMesh = new THREE.Mesh(catDomainInnerGeom, catDomainInnerMat);
+
+  catDomainGroup.add(catDomainDiscMesh);
+  catDomainGroup.add(catDomainOuterMesh);
+  catDomainGroup.add(catDomainInnerMesh);
+  scene.add(catDomainGroup);
+
+  // ChatGPT charging & launched energy orbs
+  const energyOrbCoreMat = trackMat({ transparent: true, depthWrite: false, opacity: 0.92 });
+  const energyOrbShellMat = trackMat({ transparent: true, depthWrite: false, opacity: 0.62 });
+
+  const chargeOrbGroup = new THREE.Group();
+  chargeOrbGroup.visible = false;
+  const chargeOrbCoreMesh = new THREE.Mesh(projGeoms.energyOrbCore, energyOrbCoreMat);
+  chargeOrbCoreMesh.rotation.order = 'YXZ';
+  const chargeOrbShellMesh = new THREE.Mesh(projGeoms.energyOrbShell, energyOrbShellMat);
+  chargeOrbShellMesh.rotation.order = 'YXZ';
+  chargeOrbGroup.add(chargeOrbCoreMesh);
+  chargeOrbGroup.add(chargeOrbShellMesh);
+  scene.add(chargeOrbGroup);
+
+  const energyOrbPool: EnergyOrbSlot[] = [];
+  for (let i = 0; i < MAX_ENERGY_ORBS; i++) {
+    const group = new THREE.Group();
+    group.visible = false;
+    const core = new THREE.Mesh(projGeoms.energyOrbCore, energyOrbCoreMat);
+    core.rotation.order = 'YXZ';
+    const shell = new THREE.Mesh(projGeoms.energyOrbShell, energyOrbShellMat);
+    shell.rotation.order = 'YXZ';
+    group.add(core);
+    group.add(shell);
+    scene.add(group);
+    energyOrbPool.push({ group, core, shell });
+  }
+
   const enemyPool: EnemySlot[] = [];
   for (let i = 0; i < MAX_ENEMIES; i++) {
     const mat = trackMat();
@@ -426,7 +542,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
 
   function render(state: SimulationState): void {
     const { time, player } = state;
-    const biome = getBiomeForWave(state.wave);
+    const visualBiome = BIOMES[state.visualBiomeIdx] ?? getBiomeForWave(state.wave);
 
     srgbTupleToColor(state.curFog, fogColor);
     srgbTupleToColor(state.curSky, skyColor);
@@ -437,6 +553,24 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     const sz = !reduceMotion && state.shake > 0 ? (Math.random() - 0.5) * state.shake * 1.1 : 0;
     camera.position.set(sx, 36.5, 11.2 + sz);
     camera.lookAt(sx * 0.4, 0, -1.2 + sz * 0.4);
+
+    // 0. Scrolling Surface Tiles (Ocean / Lava / Void)
+    if (visualBiome.surface === 'void') {
+      for (let i = 0; i < surfacePool.length; i++) {
+        surfacePool[i].visible = false;
+      }
+    } else {
+      const surfaceGeom =
+        visualBiome.surface === 'ocean' ? sceneryGeoms.oceanSurface : sceneryGeoms.lavaSurface;
+      const surfaceY = visualBiome.groundY - 0.6;
+      const wrapped = ((state.surfaceScroll % TILE_DEPTH) + TILE_DEPTH) % TILE_DEPTH;
+      for (let i = 0; i < surfacePool.length; i++) {
+        const mesh = surfacePool[i];
+        if (mesh.geometry !== surfaceGeom) mesh.geometry = surfaceGeom;
+        mesh.position.set(0, surfaceY, wrapped + (i - 2) * TILE_DEPTH);
+        mesh.visible = true;
+      }
+    }
 
     // 1. Islands
     const islandCount = Math.min(islandPool.length, state.islands.length);
@@ -456,8 +590,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     }
 
     // 2. Clouds
-    srgbTupleToColor(biome.cloudTint, cloudMat.uniforms.uTint.value);
-    cloudMat.uniforms.uOpacity.value = biome.cloudAlpha;
+    srgbTupleToColor(visualBiome.cloudTint, cloudMat.uniforms.uTint.value);
+    cloudMat.uniforms.uOpacity.value = visualBiome.cloudAlpha;
     const cloudCount = Math.min(cloudPool.length, state.clouds.length);
     for (let i = 0; i < cloudPool.length; i++) {
       const mesh = cloudPool[i];
@@ -574,9 +708,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       elytraRMesh.visible = useElytra;
 
       if (ch.hasDragonWings) {
-        const flap =
-          Math.sin(time * (player.dragonBeam > 0 ? 15 : 7.8)) *
-          (player.dragonBeam > 0 ? 0.42 : 0.28);
+        const fastFlap = player.gptOrbCharge > 0 || player.dragonBeam > 0;
+        const flap = Math.sin(time * (fastFlap ? 15 : 7.8)) * (fastFlap ? 0.42 : 0.28);
         if (useGptWings && gptWingLMesh && gptWingRMesh) {
           gptWingLMesh.rotation.set(0, 0, -flap);
           gptWingRMesh.rotation.set(0, 0, flap);
@@ -595,7 +728,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       }
     }
 
-    if (!blinkHide && state.phase === 'playing' && ch.weapon === 'laser') {
+    if (!blinkHide && state.phase === 'playing' && ch.weapon === 'laser' && player.gptOrbCharge <= 0) {
       const isSuper = player.dragonBeam > 0;
       const pulse = 0.85 + Math.sin(time * 36) * 0.15;
       const outerW = (isSuper ? 3.8 : 1.15) * pulse;
@@ -618,6 +751,50 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       laserInnerMesh.visible = false;
     }
 
+    if (state.phase === 'playing' && player.catDomainTimer > 0) {
+      const elapsed = Math.max(0, 4.5 - player.catDomainTimer);
+      const openScale = Math.min(1, elapsed / 0.4);
+      const fade = Math.min(1, player.catDomainTimer / 0.5);
+      const pulse = 1 + Math.sin(time * 6) * 0.02;
+      catDomainGroup.position.set(player.x, 0.08, player.z);
+      catDomainGroup.scale.setScalar(openScale * pulse);
+      catDomainGroup.visible = true;
+      catDomainOuterMesh.rotation.z = time * 0.9;
+      catDomainInnerMesh.rotation.z = -time * 1.25;
+      catDomainDiscMat.opacity = 0.08 * fade;
+      catDomainOuterMat.opacity = 0.42 * fade;
+      catDomainInnerMat.opacity = 0.38 * fade;
+    } else {
+      catDomainGroup.visible = false;
+    }
+
+    if (state.phase === 'playing' && player.gptOrbCharge > 0) {
+      const r = Math.min(2.6, 0.85 + player.gptOrbAbsorbed * 0.045);
+      const pulse = 0.94 + Math.sin(time * 24) * 0.08;
+      chargeOrbGroup.position.set(player.x, 0.35, player.z - 2.2);
+      chargeOrbGroup.scale.setScalar(r * pulse);
+      chargeOrbCoreMesh.rotation.set(time * 3.5, time * 4.5, 0);
+      chargeOrbShellMesh.rotation.set(-time * 4.2, time * 5.6, time * 2.4);
+      chargeOrbGroup.visible = true;
+    } else {
+      chargeOrbGroup.visible = false;
+    }
+
+    const orbCount = Math.min(energyOrbPool.length, state.energyOrbs.length);
+    for (let i = 0; i < energyOrbPool.length; i++) {
+      const slot = energyOrbPool[i];
+      if (i < orbCount) {
+        const orb = state.energyOrbs[i];
+        slot.group.position.set(orb.x, 0.4, orb.z);
+        slot.group.scale.setScalar(orb.radius);
+        slot.core.rotation.set(time * 3.5, time * 4.5, 0);
+        slot.shell.rotation.set(-time * 4.2, time * 5.6, time * 2.4);
+        slot.group.visible = true;
+      } else {
+        slot.group.visible = false;
+      }
+    }
+
     // 6. Enemies & Bosses
     const enemyCount = Math.min(enemyPool.length, state.enemies.length);
     for (let i = 0; i < enemyPool.length; i++) {
@@ -631,6 +808,17 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       const fl = e.flash > 0 ? 0.85 : 0;
       slot.mat.uniforms.uFlash.value = fl;
       slot.auxMat.uniforms.uFlash.value = e.type === 'boss_claude' ? fl * 0.5 : fl;
+
+      const enemyTint =
+        e.slowTimer > 0 && e.weakenTimer > 0
+          ? RESONANCE_TINT
+          : e.slowTimer > 0
+            ? SLOW_TINT
+            : e.weakenTimer > 0
+              ? WEAKEN_TINT
+              : WHITE_TINT;
+      srgbTupleToColor(enemyTint, slot.mat.uniforms.uTint.value);
+      srgbTupleToColor(enemyTint, slot.auxMat.uniforms.uTint.value);
 
       slot.root.visible = true;
       slot.primary.position.set(0, 0, 0);
@@ -908,11 +1096,38 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       }
     }
 
+    // 12. Giant Portal Transition
+    if (state.portal !== null) {
+      const pKind = state.portal.kind;
+      const frameGeom =
+        pKind === 'nether'
+          ? sceneryGeoms.portalNetherFrame
+          : pKind === 'aether'
+            ? sceneryGeoms.portalAetherFrame
+            : sceneryGeoms.portalEndFrame;
+      const coreGeom =
+        pKind === 'nether'
+          ? sceneryGeoms.portalNetherCore
+          : pKind === 'aether'
+            ? sceneryGeoms.portalAetherCore
+            : sceneryGeoms.portalEndCore;
+      if (portalFrameMesh.geometry !== frameGeom) portalFrameMesh.geometry = frameGeom;
+      if (portalCoreMesh.geometry !== coreGeom) portalCoreMesh.geometry = coreGeom;
+      portalGroup.position.set(0, 0, state.portal.z);
+      portalCoreMat.uniforms.uOpacity.value = 0.66 + Math.sin(time * 10) * 0.14;
+      portalCoreMesh.scale.set(1, 1, 1 + Math.sin(time * 8) * 0.15);
+      portalGroup.visible = true;
+    } else {
+      portalGroup.visible = false;
+    }
+
     stage.renderer.render(scene, camera);
   }
 
   function resize(width: number, height: number): void {
-    camera.aspect = width / Math.max(1, height);
+    const aspect = width / Math.max(1, height);
+    camera.aspect = aspect;
+    camera.fov = computeCameraFov(aspect);
     camera.updateProjectionMatrix();
   }
 
@@ -921,6 +1136,12 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     disposeGeometries(projGeoms);
     disposeGeometries(mobGeoms);
     disposeGeometries(sceneryGeoms);
+    catDomainDiscGeom.dispose();
+    catDomainOuterGeom.dispose();
+    catDomainInnerGeom.dispose();
+    catDomainDiscMat.dispose();
+    catDomainOuterMat.dispose();
+    catDomainInnerMat.dispose();
     for (let i = 0; i < materials.length; i++) {
       materials[i].dispose();
     }

@@ -23,6 +23,8 @@ export interface ProjectileGeometries {
   pickupApple: THREE.BufferGeometry;
   cube: THREE.BufferGeometry;
   laserBeam: THREE.BufferGeometry;
+  energyOrbCore: THREE.BufferGeometry;
+  energyOrbShell: THREE.BufferGeometry;
 }
 
 function createArrowGeometry(
@@ -141,6 +143,24 @@ export function createProjectileGeometries(): ProjectileGeometries {
     }),
     laserBeam: createVoxelGeometry((b) => {
       b.boxCenter(0, 0, -0.5, 1, 0.35, 1, '#ffffff', 1.0);
+    }),
+    energyOrbCore: createVoxelGeometry((b) => {
+      b.boxCenter(0, 0, 0, 1.15, 1.15, 1.15, '#ffffff', 1.0);
+      b.boxCenter(0, 0, 0, 1.7, 0.9, 0.9, '#e4d4ff', 0.95);
+      b.boxCenter(0, 0, 0, 0.9, 1.7, 0.9, '#e4d4ff', 0.95);
+      b.boxCenter(0, 0, 0, 0.9, 0.9, 1.7, '#e4d4ff', 0.95);
+    }),
+    energyOrbShell: createVoxelGeometry((b) => {
+      // 4 equatorial frame bars
+      b.boxCenter(0, 0, -1.06, 2.24, 0.2, 0.2, '#a87eff', 0.88);
+      b.boxCenter(0, 0, 1.06, 2.24, 0.2, 0.2, '#a87eff', 0.88);
+      b.boxCenter(-1.06, 0, 0, 0.2, 0.2, 1.92, '#d0b2ff', 0.88);
+      b.boxCenter(1.06, 0, 0, 0.2, 0.2, 1.92, '#d0b2ff', 0.88);
+      // 4 meridian frame bars
+      b.boxCenter(0, 1.06, 0, 2.24, 0.2, 0.2, '#d0b2ff', 0.88);
+      b.boxCenter(0, -1.06, 0, 2.24, 0.2, 0.2, '#d0b2ff', 0.88);
+      b.boxCenter(-1.06, 0, 0, 0.2, 1.92, 0.2, '#a87eff', 0.88);
+      b.boxCenter(1.06, 0, 0, 0.2, 1.92, 0.2, '#a87eff', 0.88);
     }),
   };
 }

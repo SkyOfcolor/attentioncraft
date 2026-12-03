@@ -53,8 +53,10 @@ if (canvas) {
   };
 
   const updatePointerTarget = (nx: number, ny: number): void => {
+    const aspect = stage.aspect;
+    const vScale = aspect < 0.8 ? 0.8 / Math.max(0.35, aspect) : 1;
     inputState.pointerX = clamp(nx * 11.2, -X_LIM, X_LIM);
-    inputState.pointerZ = clamp(ny * 13.8 - 1.0, Z_TOP, Z_BOT);
+    inputState.pointerZ = clamp(ny * 13.8 * vScale - 1.0, Z_TOP, Z_BOT);
   };
 
   const gameInput = createGameInput({
@@ -87,9 +89,101 @@ if (canvas) {
       unlockAudio();
       sim.triggerSkill();
     },
+    onDoubleTap: () => {
+      unlockAudio();
+      if (sim.state.phase === 'playing') {
+        sim.triggerSkill();
+      }
+    },
   });
 
-  const { startBtn, muteBtn, skillBtn, leadBtn } = hud.elements;
+  const { cabinetEl, startBtn, muteBtn, skillBtn, leadBtn, fullscreenBtn } = hud.elements;
+
+  type FullscreenElement = HTMLElement & {
+    webkitRequestFullscreen?: () => Promise<void> | void;
+  };
+  type FullscreenDocument = Document & {
+    webkitFullscreenElement?: Element | null;
+    webkitExitFullscreen?: () => Promise<void> | void;
+  };
+
+  const fsDoc = document as FullscreenDocument;
+  let fullscreenLocked = false;
+  let nativeFullscreenActive = false;
+
+  const getNativeFullscreenEl = (): Element | null =>
+    document.fullscreenElement ?? fsDoc.webkitFullscreenElement ?? null;
+
+  const applyFullscreenLock = (locked: boolean): void => {
+    fullscreenLocked = locked;
+    hud.syncFullscreen(locked);
+    stage.resize();
+    requestAnimationFrame(() => stage.resize());
+  };
+
+  const enterFullscreenLock = (): void => {
+    applyFullscreenLock(true);
+    const target = (cabinetEl ?? document.documentElement) as FullscreenElement;
+    try {
+      const req = target.requestFullscreen ?? target.webkitRequestFullscreen;
+      if (req) {
+        const result = req.call(target);
+        if (result && typeof result.catch === 'function') {
+          void result.catch(() => {
+            // Keep CSS viewport lock active when native Fullscreen API is unavailable/denied
+          });
+        }
+      }
+    } catch {
+      // Keep CSS viewport lock active
+    }
+  };
+
+  const exitFullscreenLock = (): void => {
+    applyFullscreenLock(false);
+    if (getNativeFullscreenEl()) {
+      try {
+        const exit = document.exitFullscreen ?? fsDoc.webkitExitFullscreen;
+        if (exit) {
+          const result = exit.call(document);
+          if (result && typeof result.catch === 'function') {
+            void result.catch(() => {
+              // Ignore exit errors
+            });
+          }
+        }
+      } catch {
+        // Ignore exit errors
+      }
+    }
+  };
+
+  const handleFullscreenChange = (): void => {
+    const activeEl = getNativeFullscreenEl();
+    if (activeEl) {
+      nativeFullscreenActive = true;
+      if (!fullscreenLocked) {
+        applyFullscreenLock(true);
+      }
+    } else if (nativeFullscreenActive) {
+      nativeFullscreenActive = false;
+      if (fullscreenLocked) {
+        applyFullscreenLock(false);
+      }
+    }
+  };
+
+  document.addEventListener('fullscreenchange', handleFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+
+  fullscreenBtn?.addEventListener('click', () => {
+    unlockAudio();
+    if (fullscreenLocked) {
+      exitFullscreenLock();
+    } else {
+      enterFullscreenLock();
+    }
+  });
 
   startBtn?.addEventListener('click', () => {
     unlockAudio();
@@ -132,6 +226,11 @@ if (canvas) {
     if (keys.has('arrowup') || keys.has('w')) mz -= 1;
     if (keys.has('arrowdown') || keys.has('s')) mz += 1;
 
+    if (mx === 0 && mz === 0 && gameInput.joystick.active) {
+      mx = gameInput.joystick.x;
+      mz = gameInput.joystick.y;
+    }
+
     inputState.moveX = mx;
     inputState.moveZ = mz;
     inputState.pointerActive = gameInput.pointer.active;
@@ -148,6 +247,9 @@ if (canvas) {
   window.addEventListener(
     'pagehide',
     () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      hud.syncFullscreen(false);
       stopLoop();
       stopResize();
       gameInput.dispose();

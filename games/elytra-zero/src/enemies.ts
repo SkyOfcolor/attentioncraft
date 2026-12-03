@@ -1,6 +1,6 @@
 import { BEST_KEY, getBiomeForWave, ROSTER, X_LIM } from './constants';
 import type { Enemy, PickupKind, SimulationEvents, SimulationState } from './types';
-import { detonateOnigiri, spawnParticles } from './weapons';
+import { applyEnemyDamage, detonateOnigiri, spawnParticles } from './weapons';
 
 function saveBestScore(bestScore: number): void {
   try {
@@ -36,6 +36,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
         beamCd: 4.2,
         flash: 0,
         color: '#e0723b',
+        slowTimer: 0,
+        weakenTimer: 0,
+        resonanceCd: 0,
       });
       events.onToast('⚠ BOSS 降临：CLAUDE · 琥珀星芒魔女');
     } else {
@@ -54,6 +57,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
         fireCd: 1.3,
         flash: 0,
         color: '#2d2440',
+        slowTimer: 0,
+        weakenTimer: 0,
+        resonanceCd: 0,
       });
       events.onToast('⚠ BOSS 降临：末影龙母舰');
     }
@@ -85,6 +91,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
         fireCd: 1.1,
         flash: 0,
         color: '#ff7d24',
+        slowTimer: 0,
+        weakenTimer: 0,
+        resonanceCd: 0,
       });
     } else if (bm.id === 'end') {
       const hp = 7 + wave * 1.4;
@@ -103,6 +112,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
         fireCd: 1.35,
         flash: 0,
         color: '#e855ff',
+        slowTimer: 0,
+        weakenTimer: 0,
+        resonanceCd: 0,
       });
     } else {
       const hp = 6 + wave * 1.2;
@@ -121,6 +133,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
         fireCd: 1.05,
         flash: 0,
         color: '#d8d8d4',
+        slowTimer: 0,
+        weakenTimer: 0,
+        resonanceCd: 0,
       });
     }
     return;
@@ -142,6 +157,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       fireCd: 1.35,
       flash: 0,
       color: '#9f72b2',
+      slowTimer: 0,
+      weakenTimer: 0,
+      resonanceCd: 0,
     });
   } else if ((bm.id === 'nether' && r < 0.52) || (wave >= 2 && r < 0.38)) {
     const hp = 11 + wave * 2;
@@ -159,6 +177,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       fireCd: 1.3,
       flash: 0,
       color: '#e5eaef',
+      slowTimer: 0,
+      weakenTimer: 0,
+      resonanceCd: 0,
     });
   } else if ((bm.id === 'nether' && r < 0.85) || (wave >= 2 && r < 0.6)) {
     const hp = 5 + Math.floor(wave * 1.0);
@@ -176,6 +197,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       fireCd: 1.1,
       flash: 0,
       color: '#ff9d2b',
+      slowTimer: 0,
+      weakenTimer: 0,
+      resonanceCd: 0,
     });
   } else if (r < 0.8) {
     const hp = 3 + Math.floor(wave * 0.55);
@@ -193,6 +217,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       fireCd: 99,
       flash: 0,
       color: '#59a848',
+      slowTimer: 0,
+      weakenTimer: 0,
+      resonanceCd: 0,
     });
   } else {
     const hp = 2 + Math.floor(wave * 0.45);
@@ -211,6 +238,9 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       fireCd: 1.0 + Math.random() * 0.8,
       flash: 0,
       color: '#4c64ad',
+      slowTimer: 0,
+      weakenTimer: 0,
+      resonanceCd: 0,
     });
   }
 }
@@ -238,16 +268,29 @@ export function updateEnemiesAndCollisions(
 ): void {
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
-    e.age += dt;
+    e.slowTimer = Math.max(0, e.slowTimer - dt);
+    e.weakenTimer = Math.max(0, e.weakenTimer - dt);
+    e.resonanceCd = Math.max(0, e.resonanceCd - dt);
+    const isBossType = e.type === 'boss_dragon' || e.type === 'boss_claude';
+    const moveDt = dt * (e.slowTimer > 0 ? (isBossType ? 0.72 : 0.55) : 1.0);
+    const fireDt = dt * (e.slowTimer > 0 ? (isBossType ? 0.82 : 0.70) : 1.0);
+
+    e.age += moveDt;
     if (e.flash > 0) e.flash = Math.max(0, e.flash - dt);
+    if (e.slowTimer > 0 && Math.random() < dt * 3.5) {
+      spawnParticles(state, e.x, 0.3, e.z, '#68dcff', 1, 3.5);
+    }
+    if (e.weakenTimer > 0 && Math.random() < dt * 3.5) {
+      spawnParticles(state, e.x, 0.3, e.z, '#ff7da8', 1, 3.5);
+    }
 
     if (
       e.type === 'skeleton_tower' ||
       e.type === 'nether_turret' ||
       e.type === 'end_crystal_tower'
     ) {
-      e.z += e.vz * dt;
-      e.fireCd -= dt;
+      e.z += e.vz * moveDt;
+      e.fireCd -= fireDt;
       if (e.fireCd <= 0 && e.z > -15 && e.z < 9) {
         const dx = state.player.x - e.x;
         const dz = state.player.z - e.z;
@@ -288,10 +331,10 @@ export function updateEnemiesAndCollisions(
         }
       }
     } else if (e.type === 'shulker') {
-      e.z += e.vz * dt;
-      e.x += e.vx * dt;
+      e.z += e.vz * moveDt;
+      e.x += e.vx * moveDt;
       if (Math.abs(e.x) > 9.2) e.vx *= -1;
-      e.fireCd -= dt;
+      e.fireCd -= fireDt;
       if (e.fireCd <= 0 && e.z < 6) {
         const dx = state.player.x - e.x;
         const dz = state.player.z - e.z;
@@ -308,9 +351,9 @@ export function updateEnemiesAndCollisions(
         e.fireCd = 2.25;
       }
     } else if (e.type === 'phantom') {
-      e.z += e.vz * dt;
+      e.z += e.vz * moveDt;
       e.x = Math.max(-X_LIM, Math.min(X_LIM, (e.baseX ?? 0) + Math.sin(e.age * 2.6) * 2.8));
-      e.fireCd -= dt;
+      e.fireCd -= fireDt;
       if (e.fireCd <= 0 && e.z < 5) {
         const dx = state.player.x - e.x;
         const dz = state.player.z - e.z;
@@ -326,12 +369,12 @@ export function updateEnemiesAndCollisions(
       }
     } else if (e.type === 'creeper') {
       const dx = state.player.x - e.x;
-      e.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.6 * dt);
-      e.z += e.vz * dt;
+      e.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.6 * moveDt);
+      e.z += e.vz * moveDt;
     } else if (e.type === 'blaze') {
-      e.z += e.vz * dt;
-      e.x += Math.cos(e.age * 2.1) * 3.5 * dt;
-      e.fireCd -= dt;
+      e.z += e.vz * moveDt;
+      e.x += Math.cos(e.age * 2.1) * 3.5 * moveDt;
+      e.fireCd -= fireDt;
       if (e.fireCd <= 0 && e.z < 6) {
         for (const ang of [-0.26, 0, 0.26]) {
           state.enemyBullets.push({
@@ -345,10 +388,10 @@ export function updateEnemiesAndCollisions(
         e.fireCd = 1.9;
       }
     } else if (e.type === 'ghast') {
-      e.z += e.vz * dt;
-      e.x += e.vx * dt;
+      e.z += e.vz * moveDt;
+      e.x += e.vx * moveDt;
       if (Math.abs(e.x) > 8.5) e.vx *= -1;
-      e.fireCd -= dt;
+      e.fireCd -= fireDt;
       if (e.fireCd <= 0 && e.z < 5) {
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2 + e.age;
@@ -363,9 +406,9 @@ export function updateEnemiesAndCollisions(
         e.fireCd = 2.2;
       }
     } else if (e.type === 'boss_dragon') {
-      if (e.z < -8.2) e.z += 4.5 * dt;
+      if (e.z < -8.2) e.z += 4.5 * moveDt;
       else e.x = Math.sin(e.age * 0.9) * 6.2;
-      e.fireCd -= dt;
+      e.fireCd -= fireDt;
       if (e.fireCd <= 0) {
         const count = 7;
         for (let k = 0; k < count; k++) {
@@ -381,11 +424,11 @@ export function updateEnemiesAndCollisions(
         e.fireCd = 1.15;
       }
     } else if (e.type === 'boss_claude') {
-      if (e.z < -8.6) e.z += 4.4 * dt;
+      if (e.z < -8.6) e.z += 4.4 * moveDt;
       else e.x = Math.sin(e.age * 0.72) * 5.8;
 
       const phase2 = e.hp < e.maxHp * 0.55;
-      e.fireCd -= dt;
+      e.fireCd -= fireDt;
       if (e.fireCd <= 0) {
         const spokes = phase2 ? 12 : 10;
         const spin = e.age * (phase2 ? 1.15 : 0.8);
@@ -403,7 +446,7 @@ export function updateEnemiesAndCollisions(
       }
 
       if (phase2) {
-        e.beamCd = (e.beamCd ?? 0) - dt;
+        e.beamCd = (e.beamCd ?? 0) - fireDt;
         if (e.beamCd <= 0) {
           const safeX = (Math.random() - 0.5) * 8;
           state.beams.push({ x: safeX - 4.4, age: 0, warn: 0.9, active: 0.95 });
@@ -417,7 +460,13 @@ export function updateEnemiesAndCollisions(
       const b = state.bullets[j];
       if (b.lastHit === e) continue;
       if (Math.hypot(b.x - e.x, b.z - e.z) < e.radius + 0.5) {
-        e.hp -= b.dmg;
+        if (b.applySlow) {
+          e.slowTimer = Math.max(e.slowTimer, b.applySlow);
+        }
+        if (b.applyWeaken) {
+          e.weakenTimer = Math.max(e.weakenTimer, b.applyWeaken);
+        }
+        applyEnemyDamage(e, b.dmg);
         e.flash = 0.09;
         if (b.onigiri) {
           detonateOnigiri(state, events, b.x, b.z);
@@ -426,7 +475,7 @@ export function updateEnemiesAndCollisions(
           if (b.aoe) {
             for (const other of state.enemies) {
               if (other !== e && Math.hypot(other.x - b.x, other.z - b.z) < b.aoe) {
-                other.hp -= b.dmg * 0.5;
+                applyEnemyDamage(other, b.dmg * 0.5);
                 other.flash = 0.08;
               }
             }
@@ -466,7 +515,7 @@ export function updateEnemiesAndCollisions(
         });
         for (const other of state.enemies) {
           if (other !== e && Math.hypot(other.x - e.x, other.z - e.z) < other.radius + 5.8) {
-            other.hp -= 12;
+            applyEnemyDamage(other, 12);
             other.flash = 0.2;
           }
         }

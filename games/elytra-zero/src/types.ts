@@ -62,6 +62,10 @@ export type PickupKind = 'swap' | 'skill' | 'heart';
 
 export type BiomeId = 'overworld' | 'nether' | 'sky' | 'end';
 
+export type SurfaceKind = 'ocean' | 'lava' | 'void';
+
+export type PortalKind = 'nether' | 'aether' | 'end';
+
 export type RgbTuple = readonly [number, number, number];
 
 export interface RosterEntry {
@@ -79,6 +83,7 @@ export interface RosterEntry {
 export interface BiomeSpec {
   readonly id: BiomeId;
   readonly name: string;
+  readonly surface: SurfaceKind;
   readonly sky: RgbTuple;
   readonly fog: RgbTuple;
   readonly cloudTint: RgbTuple;
@@ -102,6 +107,9 @@ export interface PlayerState {
   invuln: number;
   overdrive: number;
   dragonBeam: number;
+  catDomainTimer: number;
+  gptOrbCharge: number;
+  gptOrbAbsorbed: number;
 }
 
 export interface Bullet {
@@ -119,6 +127,17 @@ export interface Bullet {
   homing?: boolean;
   aoe?: number;
   missileTrail?: boolean;
+  waveOriginX?: number;
+  waveSign?: -1 | 1;
+  waveAmp?: number;
+  waveFreq?: number;
+  waveAge?: number;
+  waveNodesTriggered?: number;
+  applySlow?: number;
+  applyWeaken?: number;
+  bouncesLeft?: number;
+  sliceEnemyBullets?: boolean;
+  goldenTrail?: boolean;
 }
 
 export interface EnemyBullet {
@@ -148,6 +167,9 @@ export interface Enemy {
   beamCd?: number;
   flash: number;
   color: string;
+  slowTimer: number;
+  weakenTimer: number;
+  resonanceCd: number;
 }
 
 export interface Pickup {
@@ -207,6 +229,15 @@ export interface GuardrailBeam {
   active: number;
 }
 
+export interface EnergyOrbEntity {
+  x: number;
+  z: number;
+  vz: number;
+  radius: number;
+  dmg: number;
+  hitSet: Set<Enemy>;
+}
+
 export interface CloudScenery {
   x: number;
   y: number;
@@ -222,6 +253,15 @@ export interface IslandScenery {
   kind: TerrainMeshId;
   rot: number;
   scale: number;
+}
+
+export interface PortalTransition {
+  kind: PortalKind;
+  fromBiomeIdx: number;
+  toBiomeIdx: number;
+  z: number;
+  vz: number;
+  passed: boolean;
 }
 
 export interface SimulationInput {
@@ -251,6 +291,9 @@ export interface SimulationState {
   shake: number;
   time: number;
   lastBiomeIdx: number;
+  visualBiomeIdx: number;
+  surfaceScroll: number;
+  portal: PortalTransition | null;
   curSky: [number, number, number];
   curFog: [number, number, number];
   player: PlayerState;
@@ -263,6 +306,7 @@ export interface SimulationState {
   whales: WhaleEntity[];
   jets: JetEntity[];
   beams: GuardrailBeam[];
+  energyOrbs: EnergyOrbEntity[];
   clouds: CloudScenery[];
   islands: IslandScenery[];
 }

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export const CHARACTER_IDS = ['Chiyo', 'nyaruko', 'Gemini', 'ChatGPT', 'DeepSeek'] as const;
+export const CHARACTER_IDS = ['Chiyo', 'Nyaruko', 'Gemini', 'ChatGPT', 'DeepSeek'] as const;
 
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 

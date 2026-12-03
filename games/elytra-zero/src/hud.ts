@@ -2,16 +2,19 @@ import { getBiomeForWave, ROSTER } from './constants';
 import type { SimulationState } from './types';
 
 export interface FlightHudElements {
+  readonly cabinetEl: HTMLElement | null;
   readonly startBtn: HTMLButtonElement | null;
   readonly muteBtn: HTMLButtonElement | null;
   readonly skillBtn: HTMLButtonElement | null;
   readonly leadBtn: HTMLButtonElement | null;
+  readonly fullscreenBtn: HTMLButtonElement | null;
 }
 
 export interface FlightHud {
   readonly elements: FlightHudElements;
   sync(state: SimulationState): void;
   syncMute(muted: boolean): void;
+  syncFullscreen(locked: boolean): void;
   showToast(text: string, durationSec?: number): void;
   tickToast(dt: number): void;
   showOverlay(title: string, sub: string, btnText: string): void;
@@ -19,6 +22,7 @@ export interface FlightHud {
 }
 
 export function createFlightHud(root: ParentNode = document): FlightHud {
+  const cabinetEl = root.querySelector<HTMLElement>('[data-flight-cabinet]');
   const scoreEl = root.querySelector<HTMLElement>('[data-flight-score]');
   const bestEl = root.querySelector<HTMLElement>('[data-flight-best]');
   const waveEl = root.querySelector<HTMLElement>('[data-flight-wave]');
@@ -28,6 +32,7 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
   const skillBtn = root.querySelector<HTMLButtonElement>('[data-flight-skill]');
   const skillLabelEl = root.querySelector<HTMLElement>('[data-flight-skill-label]');
   const muteBtn = root.querySelector<HTMLButtonElement>('[data-flight-mute]');
+  const fullscreenBtn = root.querySelector<HTMLButtonElement>('[data-flight-fullscreen]');
   const bossBarEl = root.querySelector<HTMLElement>('[data-flight-boss-bar]');
   const bossNameEl = root.querySelector<HTMLElement>('[data-flight-boss-name]');
   const bossFillEl = root.querySelector<HTMLElement>('[data-flight-boss-fill]');
@@ -80,6 +85,17 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
     muteBtn.setAttribute('aria-pressed', String(muted));
   }
 
+  function syncFullscreen(locked: boolean): void {
+    cabinetEl?.classList.toggle('is-fullscreen-locked', locked);
+    document.documentElement.classList.toggle('flight-fs-lock', locked);
+    document.body.classList.toggle('flight-fs-lock', locked);
+    if (!fullscreenBtn) return;
+    fullscreenBtn.textContent = locked ? '✕ 退出' : '⛶ 全屏';
+    fullscreenBtn.setAttribute('aria-pressed', String(locked));
+    fullscreenBtn.setAttribute('aria-label', locked ? '退出全屏锁定' : '锁死全屏');
+    fullscreenBtn.title = locked ? '退出全屏锁定' : '锁死全屏';
+  }
+
   function showToast(text: string, durationSec = 2.0): void {
     if (!toastEl) return;
     toastEl.textContent = text;
@@ -111,13 +127,16 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
 
   return {
     elements: {
+      cabinetEl,
       startBtn,
       muteBtn,
       skillBtn,
       leadBtn,
+      fullscreenBtn,
     },
     sync,
     syncMute,
+    syncFullscreen,
     showToast,
     tickToast,
     showOverlay,
