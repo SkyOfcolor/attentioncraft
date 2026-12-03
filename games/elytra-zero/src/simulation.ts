@@ -1,4 +1,4 @@
-import { paradeImpact } from './parade';
+import { forwardTarget, paradeImpact } from './parade';
 import {
   BEST_KEY,
   BIOMES,
@@ -79,7 +79,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       hp: 5,
       maxHp: 5,
       skills: 2,
-      breadCount: 0, burstLeft: 0, burstCd: 0, speechTime: -10, speech: '',
+      breadCount: 0, envelopeTime: 0, assistUsed: false, burstCd: 0, speechTime: -10, speech: '',
       fireCd: 0,
       laserTickCd: 0,
       invuln: 0,
@@ -142,7 +142,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.player.roll = 0;
     state.player.hp = 5;
     state.player.skills = 2;
-    Object.assign(state.player, { breadCount: 0, burstLeft: 0, burstCd: 0, speechTime: -10, speech: '' });
+    Object.assign(state.player, { breadCount: 0, envelopeTime: 0, assistUsed: false, burstCd: 0, speechTime: -10, speech: '' });
     state.player.fireCd = 0;
     state.player.laserTickCd = 0;
     state.player.invuln = 1.0;
@@ -597,13 +597,16 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       if (beam.age >= beam.warn + beam.active) state.beams.splice(i, 1);
     }
 
-    if (state.player.burstLeft > 0) {
+    if (state.player.envelopeTime > 0) {
       state.player.burstCd -= dt;
       if (state.player.burstCd <= 0) {
-        state.player.burstLeft--;
-        state.player.burstCd = 0.2;
-        state.bullets.push({ x: state.player.x, z: state.player.z - 1, vx: 0, vz: -32, dmg: 2.24, mesh: 'goldBread' });
+        state.player.burstCd += 0.65;
+        for (const vx of [-8, 0, 8]) {
+          state.bullets.push({ x: state.player.x, z: state.player.z - 1, vx, vz: -30,
+            dmg: 2.8, mesh: 'goldCoin' });
+        }
       }
+      state.player.envelopeTime = Math.max(0, state.player.envelopeTime - dt);
     }
     const hasBoss = state.enemies.some(
       (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
@@ -617,24 +620,42 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
       if (b.ttl !== undefined) {
+        const previousTtl = b.ttl;
         b.ttl -= dt;
+        if (b.mesh === 'mosasaur' && previousTtl > 0.42 && b.ttl <= 0.42) {
+          state.shockwaves.push({ x: b.x, z: b.z, r: 0, maxR: 4.6, life: 0.55, tint: [0.18, 0.68, 1] });
+        }
         if (b.ttl <= 0) {
           state.bullets.splice(i, 1);
           continue;
         }
       }
-      if (b.breachTarget && b.breachDelay !== undefined) {
+      if (b.spineDelay !== undefined) {
+        b.spineDelay -= dt;
+        if (b.spineDelay <= 0) {
+          for (const vx of [-5.3, 5.3]) {
+            state.bullets.push({ x: b.x, z: b.z, vx, vz: -16, mesh: 'spine',
+              dmg: b.dmg * 0.75, volley: b.volley });
+          }
+          b.spineDelay = undefined;
+        }
+      }
+      if (b.breachDelay !== undefined) {
         const target = b.breachTarget;
-        b.x = target.x;
-        b.z = target.z;
+        if (target) {
+          b.x = target.x;
+          b.z = target.z;
+        }
         b.breachDelay -= dt;
         if (b.breachDelay <= 0) {
-          if (target.hp > 0 && state.enemies.includes(target)) {
+          if (target && target.hp > 0 && state.enemies.includes(target)) {
             applyEnemyDamage(target, b.dmg);
             target.flash = 0.15;
             paradeImpact(state, b, target);
             events.onSfx('hit');
           }
+          b.vz = -2.2;
+          state.shockwaves.push({ x: b.x, z: b.z, r: 0.2, maxR: 3.4, life: 0.55, tint: [0.4, 0.96, 1] });
           b.breachDelay = undefined;
           b.breachTarget = undefined;
         }
@@ -647,7 +668,14 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
           continue;
         }
       }
-      if (b.homing && state.enemies.length > 0) {
+      if (b.homing && b.mesh === 'pterosaur') {
+        const target = forwardTarget(state, b);
+        const dx = target ? target.x - b.x : 0;
+        const dz = target ? Math.min(-0.1, target.z - b.z) : -1;
+        const length = Math.hypot(dx, dz);
+        b.vx += (17 * dx / length - b.vx) * Math.min(1, dt * 8);
+        b.vz += (17 * dz / length - b.vz) * Math.min(1, dt * 8);
+      } else if (b.homing && state.enemies.length > 0) {
         let best = state.enemies[0];
         let bestD = Infinity;
         for (const e of state.enemies) {
@@ -714,7 +742,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       if (b.sliceEnemyBullets) {
         for (let j = state.enemyBullets.length - 1; j >= 0; j--) {
           const eb = state.enemyBullets[j];
-          if (Math.hypot(eb.x - b.x, eb.z - b.z) < 1.0) {
+          if (Math.hypot(eb.x - b.x, eb.z - b.z) < (b.mesh === 'triceratops' ? 2.2 : 1.0)) {
             spawnParticles(state, eb.x, 0.2, eb.z, '#ffe26a', 2, 4);
             state.enemyBullets.splice(j, 1);
           }
@@ -823,7 +851,11 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
         } else if (p.kind === 'envelope') {
           const kind = Math.random() < 0.5 ? 'heart' : 'skill';
           state.pickups.push({ ...p, kind, age: 0 });
-          state.player.burstLeft += 3;
+          if (state.player.envelopeTime <= 0) {
+            state.player.assistUsed = false;
+            state.player.burstCd = 0;
+          }
+          state.player.envelopeTime = 10;
           events.onSfx('pickup');
         } else if (p.kind === 'skill') {
           events.onSfx('pickup');

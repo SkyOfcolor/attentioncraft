@@ -110,6 +110,38 @@ export function detonateOnigiri(
   }
 }
 
+export function castChiyoArrows(state: SimulationState, events: SimulationEvents, x: number, z: number) {
+  events.onSfx('skill');
+  state.enemyBullets = state.enemyBullets.filter(
+    (eb) => Math.hypot(eb.x - x, eb.z - z) > 9.5,
+  );
+  state.shockwaves.push({
+    x: x,
+    z: z,
+    r: 1,
+    maxR: 12,
+    life: 0.45,
+    tint: [0.95, 0.82, 0.42],
+  });
+  for (let i = 0; i < 8; i++) {
+    const a = -1.05 + (i / 7) * 2.1;
+    state.bullets.push({
+      x: x,
+      z: z - 1.2,
+      vx: Math.sin(a) * 38,
+      vz: -Math.cos(a) * 38,
+      dmg: 3.4,
+      mesh: 'arrowGold',
+      pierce: 99,
+      bouncesLeft: 3,
+      ttl: 3.2,
+      sliceEnemyBullets: true,
+      goldenTrail: true,
+    });
+  }
+  spawnParticles(state, x, 0.3, z, '#ffe26a', 20, 11);
+}
+
 export function triggerPlayerSkill(state: SimulationState, events: SimulationEvents): void {
   if (state.phase !== 'playing' || state.player.skills <= 0) return;
 
@@ -122,35 +154,7 @@ export function triggerPlayerSkill(state: SimulationState, events: SimulationEve
   events.onToast(`✦ 符卡发动：${ch.label} · ${ch.skillName}`);
 
   if (ch.id === 'Chiyo') {
-    events.onSfx('skill');
-    state.enemyBullets = state.enemyBullets.filter(
-      (eb) => Math.hypot(eb.x - state.player.x, eb.z - state.player.z) > 9.5,
-    );
-    state.shockwaves.push({
-      x: state.player.x,
-      z: state.player.z,
-      r: 1,
-      maxR: 12,
-      life: 0.45,
-      tint: [0.95, 0.82, 0.42],
-    });
-    for (let i = 0; i < 8; i++) {
-      const a = -1.05 + (i / 7) * 2.1;
-      state.bullets.push({
-        x: state.player.x,
-        z: state.player.z - 1.2,
-        vx: Math.sin(a) * 38,
-        vz: -Math.cos(a) * 38,
-        dmg: 3.4,
-        mesh: 'arrowGold',
-        pierce: 99,
-        bouncesLeft: 3,
-        ttl: 3.2,
-        sliceEnemyBullets: true,
-        goldenTrail: true,
-      });
-    }
-    spawnParticles(state, state.player.x, 0.3, state.player.z, '#ffe26a', 20, 11);
+    castChiyoArrows(state, events, state.player.x, state.player.z);
   } else if (ch.id === 'Nyaruko') {
     events.onSfx('skill');
     state.enemyBullets = state.enemyBullets.filter(
@@ -363,7 +367,7 @@ export function firePrimaryWeapon(
     }
     state.player.fireCd = 0.115 / od;
   } else if (ch.weapon === 'parade') {
-    fireParade(state, x, z);
+    fireParade(state, x, z, events);
     events.onSfx('arrow');
     state.player.fireCd = 0.28 / od;
   } else if (ch.weapon === 'onigiri') {

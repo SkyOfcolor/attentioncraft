@@ -269,6 +269,12 @@ export function updateEnemiesAndCollisions(
 ): void {
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
+    if (e.carriedTime !== undefined) {
+      e.carriedTime += dt;
+      e.z -= 8 * dt;
+      if (e.carriedTime < 0.65) continue;
+      e.hp = 0;
+    }
     e.slowTimer = Math.max(0, e.slowTimer - dt);
     e.weakenTimer = Math.max(0, e.weakenTimer - dt);
     e.resonanceCd = Math.max(0, e.resonanceCd - dt);
@@ -459,6 +465,7 @@ export function updateEnemiesAndCollisions(
 
     for (let j = state.bullets.length - 1; j >= 0; j--) {
       const b = state.bullets[j];
+      if (e.carriedTime !== undefined || (b.mesh === 'pterosaur' && e.z > b.z + 0.45)) continue;
       if (b.visualOnly || b.lastHit === e || b.paradeHits?.has(e)) continue;
       if (Math.hypot(b.x - e.x, b.z - e.z) < e.radius + 0.5) {
         if (b.applySlow) {

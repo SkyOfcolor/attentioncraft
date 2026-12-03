@@ -70,8 +70,11 @@ const PLAYER_BULLET_IDS: readonly PlayerBulletMeshId[] = [
   'ankylosaur',
   'raptor',
   'spine',
+  'goldClaw',
   'clawMark',
-  'goldBread',
+  'chiyoAssist',
+  'jayAssist',
+  'goldCoin',
   'flatbread',
   'riceShard',
 ];
@@ -511,8 +514,11 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     ankylosaur: new THREE.InstancedMesh(projGeoms.ankylosaur, bulletMat, MAX_BULLETS_PER_TYPE),
     raptor: new THREE.InstancedMesh(projGeoms.raptor, bulletMat, MAX_BULLETS_PER_TYPE),
     spine: new THREE.InstancedMesh(projGeoms.spine, bulletMat, MAX_BULLETS_PER_TYPE),
+    goldClaw: new THREE.InstancedMesh(projGeoms.goldClaw, bulletMat, MAX_BULLETS_PER_TYPE),
     clawMark: new THREE.InstancedMesh(projGeoms.clawMark, bulletMat, MAX_BULLETS_PER_TYPE),
-    goldBread: new THREE.InstancedMesh(projGeoms.goldBread, bulletMat, MAX_BULLETS_PER_TYPE),
+    chiyoAssist: new THREE.InstancedMesh(projGeoms.chiyoAssist, bulletMat, MAX_BULLETS_PER_TYPE),
+    jayAssist: new THREE.InstancedMesh(projGeoms.jayAssist, bulletMat, MAX_BULLETS_PER_TYPE),
+    goldCoin: new THREE.InstancedMesh(projGeoms.goldCoin, bulletMat, MAX_BULLETS_PER_TYPE),
     flatbread: new THREE.InstancedMesh(projGeoms.flatbread, bulletMat, MAX_BULLETS_PER_TYPE),
     riceShard: new THREE.InstancedMesh(projGeoms.riceShard, bulletMat, MAX_BULLETS_PER_TYPE),
   };
@@ -535,8 +541,11 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     ankylosaur: 0,
     raptor: 0,
     spine: 0,
+    goldClaw: 0,
     clawMark: 0,
-    goldBread: 0,
+    chiyoAssist: 0,
+    jayAssist: 0,
+    goldCoin: 0,
     flatbread: 0,
     riceShard: 0,
   };
@@ -1037,6 +1046,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
         slot.auxA.rotation.set(0, 0, e.age * 1.15);
         slot.auxA.visible = true;
       }
+      if (e.carriedTime !== undefined) slot.root.position.y += 2.4 * e.carriedTime;
     }
 
     dragonTime.value = reduceMotion ? 0 : time * 4.0;
@@ -1046,11 +1056,11 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     }
     for (let i = 0; i < state.bullets.length; i++) {
       const b = state.bullets[i];
-      if (b.breachDelay !== undefined) continue;
+
       if (b.mesh === 'clawMark' && b.markAngle! > 0 && (b.ttl ?? 0) > 0.46) continue;
       const count = playerBulletCounts[b.mesh];
       if (count >= MAX_BULLETS_PER_TYPE) continue;
-      const spinningBread = !reduceMotion && (b.mesh === 'flatbread' || b.mesh === 'goldBread');
+      const spinningBread = !reduceMotion && (b.mesh === 'flatbread' || b.mesh === 'goldCoin');
       const yaw = spinningBread ? time * 3 : b.onigiri ? time * 7 : Math.atan2(b.vx, -b.vz);
       let scale = dinosaurScale[b.mesh] ?? 1;
       const span = diameter[b.mesh];
@@ -1065,8 +1075,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
         count,
         b.x,
         b.mesh === 'mosasaur' && b.visualOnly && !reduceMotion
-          ? 0.15 + 1.6 * Math.sin(Math.PI * Math.min(1, (b.ttl ?? 0) / 0.70))
-          : 0.15,
+          ? -16 + 20 * Math.sin(Math.PI * (b.ttl ?? 0) / 1.65)
+          : b.mesh === 'pterosaur' && b.visualOnly ? 1.1 + 2.4 * (0.65 - (b.ttl ?? 0.65)) : 0.15,
         b.z,
         b.onigiri ? time * 4 : spinningBread ? 0.18 * Math.sin(time * 3 + b.z * 0.18) : 0,
         b.markAngle ?? -yaw,
@@ -1232,10 +1242,12 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     }
 
     stage.renderer.render(scene, camera);
-    bubble.hidden = state.phase !== 'playing' || state.time - player.speechTime >= 1.8 || !player.speech;
+    const speaking = state.time - player.speechTime < 1.8 && !!player.speech;
+    const hurting = ch.weapon === 'parade' && player.envelopeTime > 0;
+    bubble.hidden = state.phase !== 'playing' || (!speaking && !hurting);
     if (!bubble.hidden) {
       speechPoint.set(player.x, 1.8, player.z).project(camera);
-      bubble.textContent = player.speech;
+      bubble.textContent = speaking ? player.speech : '心痛……我的钱！';
       bubble.style.left = (surface.offsetLeft + (speechPoint.x + 1) * surface.clientWidth / 2) + 'px';
       bubble.style.top = (surface.offsetTop + (1 - speechPoint.y) * surface.clientHeight / 2) + 'px';
     }

@@ -1,3 +1,4 @@
+import { bakeFlyerCharacter } from '@shared/characters/rig';
 import { createVoxelGeometry, type VoxelMeshBuilder } from '@shared/voxel/meshBuilder';
 
 const ivory = '#ffebbb';
@@ -55,6 +56,17 @@ function dragon() {
     b.boxCenter(0, 0.14, -1.24, 0.64, 0.40, 0.55, '#ffbb3b');
     b.boxCenter(0, 0.08, -1.58, 0.44, 0.22, 0.38, '#ffdc80');
     eyes(b, 0.22, 0.35, -1.37);
+    for (const segment of [3, 10]) {
+      const x = 0.53 * Math.sin(segment * 0.39);
+      const z = -1.1 + segment * 0.17;
+      for (const side of [-1, 1]) {
+        b.boxCenter(x + side * 0.26, 0.12, z, 0.42, 0.14, 0.15, '#ef9f35');
+        for (let toe = -2; toe <= 2; toe++) {
+          b.boxCenter(x + side * (0.46 + 0.04 * (2 - Math.abs(toe))), 0.07, z + toe * 0.075,
+            0.18, 0.06, 0.045, '#ffed9e', 0.35);
+        }
+      }
+    }
     for (const side of [-1, 1]) {
       b.boxCenter(side * 0.27, 0.48, -1.10, 0.10, 0.36, 0.14, ivory);
       b.boxCenter(side * 0.33, 0.62, -1.00, 0.20, 0.10, 0.24, ivory);
@@ -103,7 +115,7 @@ function armored() {
 const shapes = {
   spine: ['..t..','..t..','.ata.','.aaa.','..a..'],
   envelope: ['aaaaaaa','attaata','aaattaa','aaatbaa','aaaaaaa'],
-  goldBread: ['..ttt..','.taaat.','taataat','tatatat','taataat','.taaat.','..ttt..'],
+  goldCoin: ['..ttt..','.taaat.','tatttat','tat.tat','tatttat','.taaat.','..ttt..'],
 };
 function stamp(rows: string[], hide: string, accent: string, size = 0.17) {
   return createVoxelGeometry((b) => {
@@ -129,12 +141,24 @@ export function createParadeEffects() {
     ankylosaur: armored(),
     spine: stamp(shapes.spine, '#ae72ca', '#ffecb9', 0.12),
     envelope: stamp(shapes.envelope, '#dc343c', '#ffc956'),
+    goldClaw: createVoxelGeometry(b => {
+      for (let i = -2; i <= 2; i++) {
+        const length = 2.5 - 0.25 * Math.abs(i);
+        for (let j = 0; j < 4; j++) {
+          const x = i * (0.30 + j * 0.035) + 0.06 * j;
+          b.boxCenter(x, 0.48, (j - 1.5) * length / 4, 0.16 - j * 0.026,
+            0.09, length / 4 + 0.06, j === 3 ? '#fff5be' : '#ffbd41', 0.7);
+        }
+      }
+    }),
     clawMark: createVoxelGeometry(b => {
       for (const x of [-0.30, 0, 0.30]) {
         b.boxCenter(x, 0.45, 0, 0.10, 0.07, 1.9, '#a9f554', 0.65);
         b.boxCenter(x + 0.03, 0.50, -0.85, 0.06, 0.05, 0.65, '#efffc3', 0.75);
       }
     }),
-    goldBread: stamp(shapes.goldBread, '#f5ab31', '#fff095'),
+    chiyoAssist: bakeFlyerCharacter('Chiyo', { hasCrossbow: true }).body,
+    jayAssist: bakeFlyerCharacter('jay', { hasCannon: true }).body,
+    goldCoin: stamp(shapes.goldCoin, '#f5ab31', '#fff095'),
   };
 }

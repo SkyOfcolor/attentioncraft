@@ -37,8 +37,11 @@ export type PlayerBulletMeshId =
   | 'ankylosaur'
   | 'raptor'
   | 'spine'
+  | 'goldClaw'
   | 'clawMark'
-  | 'goldBread'
+  | 'chiyoAssist'
+  | 'jayAssist'
+  | 'goldCoin'
   | 'flatbread'
   | 'riceShard';
 
@@ -117,7 +120,8 @@ export interface PlayerState {
   maxHp: number;
   skills: number;
   breadCount: number;
-  burstLeft: number;
+  envelopeTime: number;
+  assistUsed: boolean;
   burstCd: number;
   speechTime: number;
   speech: string;
@@ -142,6 +146,7 @@ export interface Bullet {
   volley?: Map<Enemy, number>;
   visualOnly?: boolean;
   markAngle?: number;
+  spineDelay?: number;
   breachTarget?: Enemy;
   breachDelay?: number;
   pierce?: number;
@@ -195,6 +200,7 @@ export interface Enemy {
   slowTimer: number;
   weakenTimer: number;
   resonanceCd: number;
+  carriedTime?: number;
 }
 
 export interface Pickup {
