@@ -829,26 +829,47 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
 
       if (e.type === 'skeleton_tower') {
         const aim = Math.atan2(player.x - e.x, player.z - e.z);
-        if (slot.primary.geometry !== mobGeoms.skeletonTower) {
-          slot.primary.geometry = mobGeoms.skeletonTower;
+        if (slot.primary.geometry !== mobGeoms.skeletonTowerBase) {
+          slot.primary.geometry = mobGeoms.skeletonTowerBase;
+        }
+        if (slot.auxA.geometry !== mobGeoms.skeletonTowerTop) {
+          slot.auxA.geometry = mobGeoms.skeletonTowerTop;
         }
         slot.root.position.set(e.x, -3.2, e.z);
-        slot.root.rotation.set(0, aim, 0);
+        slot.root.rotation.set(0, 0, 0);
         slot.root.scale.setScalar(1);
+        slot.auxA.visible = true;
+        slot.auxA.position.set(0, 0, 0);
+        slot.auxA.rotation.set(0, aim, 0);
+        slot.auxA.scale.set(1, 1, 1);
       } else if (e.type === 'nether_turret') {
-        if (slot.primary.geometry !== mobGeoms.netherTurret) {
-          slot.primary.geometry = mobGeoms.netherTurret;
+        if (slot.primary.geometry !== mobGeoms.netherTurretBase) {
+          slot.primary.geometry = mobGeoms.netherTurretBase;
+        }
+        if (slot.auxA.geometry !== mobGeoms.netherTurretTop) {
+          slot.auxA.geometry = mobGeoms.netherTurretTop;
         }
         slot.root.position.set(e.x, -3.2, e.z);
-        slot.root.rotation.set(0, e.age * 1.2, 0);
+        slot.root.rotation.set(0, 0, 0);
         slot.root.scale.setScalar(1);
+        slot.auxA.visible = true;
+        slot.auxA.position.set(0, 2.7, 0);
+        slot.auxA.rotation.set(0, e.age * 1.2, 0);
+        slot.auxA.scale.set(1, 1, 1);
       } else if (e.type === 'end_crystal_tower') {
-        if (slot.primary.geometry !== mobGeoms.endCrystalTower) {
-          slot.primary.geometry = mobGeoms.endCrystalTower;
+        if (slot.primary.geometry !== mobGeoms.endCrystalTowerBase) {
+          slot.primary.geometry = mobGeoms.endCrystalTowerBase;
+        }
+        if (slot.auxA.geometry !== mobGeoms.endCrystalTowerTop) {
+          slot.auxA.geometry = mobGeoms.endCrystalTowerTop;
         }
         slot.root.position.set(e.x, -3.2, e.z);
-        slot.root.rotation.set(0, e.age * 1.8, 0);
+        slot.root.rotation.set(0, 0, 0);
         slot.root.scale.setScalar(1);
+        slot.auxA.visible = true;
+        slot.auxA.position.set(0, 3.0 + Math.sin(e.age * 3.2) * 0.14, 0);
+        slot.auxA.rotation.set(0, e.age * 1.8, 0);
+        slot.auxA.scale.set(1, 1, 1);
       } else if (e.type === 'shulker') {
         if (slot.primary.geometry !== mobGeoms.shulker) {
           slot.primary.geometry = mobGeoms.shulker;

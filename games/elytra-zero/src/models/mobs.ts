@@ -10,9 +10,12 @@ export interface MobGeometries {
   blazeRods: THREE.BufferGeometry;
   ghast: THREE.BufferGeometry;
   shulker: THREE.BufferGeometry;
-  skeletonTower: THREE.BufferGeometry;
-  netherTurret: THREE.BufferGeometry;
-  endCrystalTower: THREE.BufferGeometry;
+  skeletonTowerBase: THREE.BufferGeometry;
+  skeletonTowerTop: THREE.BufferGeometry;
+  netherTurretBase: THREE.BufferGeometry;
+  netherTurretTop: THREE.BufferGeometry;
+  endCrystalTowerBase: THREE.BufferGeometry;
+  endCrystalTowerTop: THREE.BufferGeometry;
   bossBody: THREE.BufferGeometry;
   bossWingL: THREE.BufferGeometry;
   bossWingR: THREE.BufferGeometry;
@@ -263,30 +266,36 @@ export function createMobGeometries(): MobGeometries {
       b.boxCenter(-0.18, 0.12, 0.38, 0.16, 0.14, 0.08, '#2b2030');
       b.boxCenter(0.18, 0.12, 0.38, 0.16, 0.14, 0.08, '#2b2030');
     }),
-    skeletonTower: createVoxelGeometry((b) => {
+    skeletonTowerBase: createVoxelGeometry((b) => {
       b.boxCenter(0, 0, 0, 2.2, 3.2, 2.2, '#72787d');
       b.boxCenter(0, 1.75, 0, 2.6, 0.45, 2.6, '#5c6268');
       b.boxCenter(-1.05, 2.15, -1.05, 0.5, 0.5, 0.5, '#868d94');
       b.boxCenter(1.05, 2.15, -1.05, 0.5, 0.5, 0.5, '#868d94');
       b.boxCenter(-1.05, 2.15, 1.05, 0.5, 0.5, 0.5, '#868d94');
       b.boxCenter(1.05, 2.15, 1.05, 0.5, 0.5, 0.5, '#868d94');
+    }),
+    skeletonTowerTop: createVoxelGeometry((b) => {
       b.boxCenter(0, 2.6, 0, 0.75, 1.0, 0.55, '#d8d8d4');
       b.boxCenter(0, 3.45, 0, 0.82, 0.82, 0.82, '#ecece6');
       b.boxCenter(-0.2, 3.5, 0.42, 0.18, 0.16, 0.08, '#222222');
       b.boxCenter(0.2, 3.5, 0.42, 0.18, 0.16, 0.08, '#222222');
       b.boxCenter(0.58, 2.95, 0.42, 0.2, 0.95, 0.2, '#7a5230');
     }),
-    netherTurret: createVoxelGeometry((b) => {
+    netherTurretBase: createVoxelGeometry((b) => {
       b.boxCenter(0, 0, 0, 2.3, 3.2, 2.3, '#3c1e24');
       b.boxCenter(0, 1.75, 0, 2.7, 0.48, 2.7, '#2b1419');
-      b.boxCenter(0, 2.7, 0, 1.35, 1.35, 1.35, '#2b242c');
-      b.boxCenter(0, 2.7, 0, 0.82, 0.82, 0.82, '#ff7d24', 0.95);
     }),
-    endCrystalTower: createVoxelGeometry((b) => {
+    netherTurretTop: createVoxelGeometry((b) => {
+      b.boxCenter(0, 0, 0, 1.35, 1.35, 1.35, '#2b242c');
+      b.boxCenter(0, 0, 0, 0.82, 0.82, 0.82, '#ff7d24', 0.95);
+    }),
+    endCrystalTowerBase: createVoxelGeometry((b) => {
       b.boxCenter(0, 0, 0, 2.1, 3.6, 2.1, '#1c1528');
       b.boxCenter(0, 1.9, 0, 2.4, 0.4, 2.4, '#362b4a');
-      b.boxCenter(0, 3.0, 0, 1.15, 1.15, 1.15, '#e855ff', 0.95);
-      b.boxCenter(0, 3.0, 0, 1.45, 0.32, 1.45, '#ffffff', 0.85);
+    }),
+    endCrystalTowerTop: createVoxelGeometry((b) => {
+      b.boxCenter(0, 0, 0, 1.15, 1.15, 1.15, '#e855ff', 0.95);
+      b.boxCenter(0, 0, 0, 1.45, 0.32, 1.45, '#ffffff', 0.85);
     }),
   };
 }
