@@ -52,7 +52,8 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
         '♡'.repeat(Math.max(0, state.player.maxHp - state.player.hp));
     }
     if (charEl) charEl.textContent = ch.label;
-    if (skillLabelEl) skillLabelEl.textContent = `${ch.skillName} ×${state.player.skills}`;
+    if (skillLabelEl) skillLabelEl.textContent = ch.skillName ? `${ch.skillName} ×${state.player.skills}` : '';
+    if (skillBtn) skillBtn.disabled = !ch.skillName;
 
     const boss = state.enemies.find(
       (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',

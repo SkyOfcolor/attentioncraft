@@ -50,3 +50,5 @@ After verifying the built `dist/` bundle sizes and preview on `http://localhost:
 git add -A
 git commit -m "feat: migrate AttentionCraft to Vite + TypeScript + Three.js MPA"
 ```
+Parade basic attack: all eight weighted outcomes, the three-spine volley, ordinary bread and independent envelope drop passed a deterministic Node smoke check. Full TypeScript/Vite build and WebGL playtest await project dependencies.
+David runtime check passed: pilot selection, starting a run, blank skill label, inactive skill without side effects, 60 simulation frames, ordinary shots, forced special draw, and switching back to a pilot with a working skill. Browser rendering remains unverified because the npm registry was unreachable.

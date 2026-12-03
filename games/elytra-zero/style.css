@@ -253,3 +253,15 @@
     gap: 6px 12px;
   }
 }
+
+.parade-speech {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: .2rem .55rem;
+  border: 2px solid #412e24;
+  border-radius: .5rem .5rem .5rem 0;
+  background: #fff1cc;
+  color: #412e24;
+  white-space: nowrap;
+  pointer-events: none;
+}

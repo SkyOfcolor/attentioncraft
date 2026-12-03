@@ -54,7 +54,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     bestScore: readBestScore(),
     wave: 1,
     waveKills: 0,
-    waveQuota: 10,
+    waveQuota: 9,
     spawnTimer: 0,
     shake: 0,
     time: 0,
@@ -71,6 +71,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       hp: 5,
       maxHp: 5,
       skills: 2,
+      breadCount: 0, burstLeft: 0, burstCd: 0, speechTime: -10, speech: '',
       fireCd: 0,
       laserTickCd: 0,
       invuln: 0,
@@ -129,6 +130,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.player.roll = 0;
     state.player.hp = 5;
     state.player.skills = 2;
+    Object.assign(state.player, { breadCount: 0, burstLeft: 0, burstCd: 0, speechTime: -10, speech: '' });
     state.player.fireCd = 0;
     state.player.laserTickCd = 0;
     state.player.invuln = 1.0;
@@ -383,13 +385,21 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       if (beam.age >= beam.warn + beam.active) state.beams.splice(i, 1);
     }
 
+    if (state.player.burstLeft > 0) {
+      state.player.burstCd -= dt;
+      if (state.player.burstCd <= 0) {
+        state.player.burstLeft--;
+        state.player.burstCd = 0.2;
+        state.bullets.push({ x: state.player.x, z: state.player.z - 1, vx: 0, vz: -32, dmg: 2.24, mesh: 'goldBread' });
+      }
+    }
     const hasBoss = state.enemies.some(
       (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
     );
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0 && (!hasBoss || state.enemies.length < 2)) {
       spawnEnemy(state, events);
-      state.spawnTimer = hasBoss ? 3.2 : Math.max(0.45, 1.25 - state.wave * 0.06);
+      state.spawnTimer = hasBoss ? 3.2 : 1.65 - 0.55 * (state.wave - 1) / (state.wave + 7);
     }
 
     for (let i = state.bullets.length - 1; i >= 0; i--) {
@@ -414,11 +424,12 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
         let bestD = Infinity;
         for (const e of state.enemies) {
           const d = Math.hypot(e.x - b.x, e.z - b.z);
-          if (d < bestD) {
+          if (!b.paradeHits?.has(e) && e.hp > 0 && d < bestD) {
             bestD = d;
             best = e;
           }
         }
+        if (bestD === Infinity && b.paradeHits?.size) { state.bullets.splice(i, 1); continue; }
         const dx = best.x - b.x;
         const dz = best.z - b.z;
         const l = Math.hypot(dx, dz) || 1;
@@ -484,9 +495,14 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
             state.player.charIdx = targetIdx;
             state.player.dragonBeam = 0;
             events.onSfx('swap');
-            events.onToast(`✦ 不死图腾 · 切换：${target.label}（${target.skillName}）`);
+            events.onToast(`✦ 不死图腾 · 切换：${target.label}${target.skillName ? `（${target.skillName}）` : ''}`);
           }
           spawnParticles(state, p.x, 0.3, p.z, target.tokenHex, 14, 7);
+        } else if (p.kind === 'envelope') {
+          const kind = Math.random() < 0.5 ? 'heart' : 'skill';
+          state.pickups.push({ ...p, kind, age: 0 });
+          state.player.burstLeft += 3;
+          events.onSfx('pickup');
         } else if (p.kind === 'skill') {
           events.onSfx('pickup');
           state.player.skills = Math.min(5, state.player.skills + 1);

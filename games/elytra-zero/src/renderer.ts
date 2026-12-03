@@ -53,6 +53,19 @@ const PLAYER_BULLET_IDS: readonly PlayerBulletMeshId[] = [
   'cannonRound',
   'guidedMissile',
   'onigiri',
+  'triceratops',
+  'stegosaur',
+  'flowerFloat',
+  'starFloat',
+  'rex',
+  'pterosaur',
+  'mosasaur',
+  'dragon',
+  'ankylosaur',
+  'raptor',
+  'spine',
+  'goldBread',
+  'flatbread',
   'riceShard',
 ];
 
@@ -144,6 +157,24 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
 
   const flyerGeoms = createFlyerGeometries();
   const projGeoms = createProjectileGeometries();
+  const lengths = {
+    raptor: 1, pterosaur: 1.45, ankylosaur: 1.85, triceratops: 2.2,
+    stegosaur: 2.4, rex: 3, mosasaur: 3.8, dragon: 5,
+  } as const;
+  const dinosaurScale: Partial<Record<PlayerBulletMeshId, number>> = {};
+  const diameter: Partial<Record<PlayerBulletMeshId, number>> = {};
+  const dimensions = new THREE.Vector3();
+  flyerGeoms.chenzong.computeBoundingBox();
+  flyerGeoms.chenzong.boundingBox!.getSize(dimensions);
+  const pilotLength = Math.max(dimensions.x, dimensions.z) * 1.06;
+  for (const id of Object.keys(lengths) as (keyof typeof lengths)[]) {
+    const geom = projGeoms[id];
+    geom.computeBoundingBox();
+    geom.boundingBox!.getSize(dimensions);
+    dinosaurScale[id] = pilotLength * lengths[id] / Math.max(dimensions.x, dimensions.z);
+    geom.computeBoundingSphere();
+    diameter[id] = geom.boundingSphere!.radius * 2;
+  }
   const mobGeoms = createMobGeometries();
   const sceneryGeoms = createSceneryGeometries();
 
@@ -342,6 +373,19 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     cannonRound: new THREE.InstancedMesh(projGeoms.cannonRound, bulletMat, MAX_BULLETS_PER_TYPE),
     guidedMissile: new THREE.InstancedMesh(projGeoms.guidedMissile, bulletMat, MAX_BULLETS_PER_TYPE),
     onigiri: new THREE.InstancedMesh(projGeoms.onigiri, bulletMat, MAX_BULLETS_PER_TYPE),
+    triceratops: new THREE.InstancedMesh(projGeoms.triceratops, bulletMat, MAX_BULLETS_PER_TYPE),
+    stegosaur: new THREE.InstancedMesh(projGeoms.stegosaur, bulletMat, MAX_BULLETS_PER_TYPE),
+    flowerFloat: new THREE.InstancedMesh(projGeoms.flowerFloat, bulletMat, MAX_BULLETS_PER_TYPE),
+    starFloat: new THREE.InstancedMesh(projGeoms.starFloat, bulletMat, MAX_BULLETS_PER_TYPE),
+    rex: new THREE.InstancedMesh(projGeoms.rex, bulletMat, MAX_BULLETS_PER_TYPE),
+    pterosaur: new THREE.InstancedMesh(projGeoms.pterosaur, bulletMat, MAX_BULLETS_PER_TYPE),
+    mosasaur: new THREE.InstancedMesh(projGeoms.mosasaur, bulletMat, MAX_BULLETS_PER_TYPE),
+    dragon: new THREE.InstancedMesh(projGeoms.dragon, bulletMat, MAX_BULLETS_PER_TYPE),
+    ankylosaur: new THREE.InstancedMesh(projGeoms.ankylosaur, bulletMat, MAX_BULLETS_PER_TYPE),
+    raptor: new THREE.InstancedMesh(projGeoms.raptor, bulletMat, MAX_BULLETS_PER_TYPE),
+    spine: new THREE.InstancedMesh(projGeoms.spine, bulletMat, MAX_BULLETS_PER_TYPE),
+    goldBread: new THREE.InstancedMesh(projGeoms.goldBread, bulletMat, MAX_BULLETS_PER_TYPE),
+    flatbread: new THREE.InstancedMesh(projGeoms.flatbread, bulletMat, MAX_BULLETS_PER_TYPE),
     riceShard: new THREE.InstancedMesh(projGeoms.riceShard, bulletMat, MAX_BULLETS_PER_TYPE),
   };
   const playerBulletCounts: Record<PlayerBulletMeshId, number> = {
@@ -352,6 +396,19 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     cannonRound: 0,
     guidedMissile: 0,
     onigiri: 0,
+    triceratops: 0,
+    stegosaur: 0,
+    flowerFloat: 0,
+    starFloat: 0,
+    rex: 0,
+    pterosaur: 0,
+    mosasaur: 0,
+    dragon: 0,
+    ankylosaur: 0,
+    raptor: 0,
+    spine: 0,
+    goldBread: 0,
+    flatbread: 0,
     riceShard: 0,
   };
   for (const id of PLAYER_BULLET_IDS) {
@@ -424,6 +481,11 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   }
   scene.add(particleInst);
 
+  const bubble = document.createElement('span');
+  bubble.className = 'parade-speech';
+  const surface = stage.renderer.domElement;
+  surface.parentElement?.append(bubble);
+  const speechPoint = new THREE.Vector3();
   function render(state: SimulationState): void {
     const { time, player } = state;
     const biome = getBiomeForWave(state.wave);
@@ -763,19 +825,28 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       const b = state.bullets[i];
       const count = playerBulletCounts[b.mesh];
       if (count >= MAX_BULLETS_PER_TYPE) continue;
-      const yaw = b.onigiri ? time * 7 : Math.atan2(b.vx, -b.vz);
+      const spinningBread = !reduceMotion && (b.mesh === 'flatbread' || b.mesh === 'goldBread');
+      const yaw = b.onigiri || spinningBread ? time * 7 : Math.atan2(b.vx, -b.vz);
+      let scale = dinosaurScale[b.mesh] ?? 1;
+      const span = diameter[b.mesh];
+      if (span) {
+        const view = camera.matrixWorldInverse.elements;
+        const depth = -(view[2] * b.x + view[6] * 0.15 + view[10] * b.z + view[14]);
+        const halfView = Math.tan(camera.fov * Math.PI / 360) * Math.min(camera.aspect, 1);
+        scale = Math.min(scale, depth * halfView / ((1 + halfView) * span));
+      }
       setInstanceTRS(
         playerBulletInsts[b.mesh],
         count,
         b.x,
         0.15,
         b.z,
-        b.onigiri ? time * 4 : 0,
+        b.onigiri ? time * 4 : spinningBread ? 0.25 * Math.sin(time * 7 + b.z * 0.18) : 0,
         -yaw,
         0,
-        1,
-        1,
-        1,
+        scale,
+        scale,
+        scale,
       );
       playerBulletCounts[b.mesh] = count + 1;
     }
@@ -844,7 +915,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
         slot.mesh.scale.setScalar(1.1);
         srgbTupleToColor(ROSTER[targetIdx].tokenRgb, slot.mat.uniforms.uTint.value);
       } else {
-        const geom = p.kind === 'skill' ? projGeoms.pickupSkill : projGeoms.pickupApple;
+        const geom = p.kind === 'envelope' ? projGeoms.envelope : p.kind === 'skill' ? projGeoms.pickupSkill : projGeoms.pickupApple;
         if (slot.mesh.geometry !== geom) {
           slot.mesh.geometry = geom;
         }
@@ -909,6 +980,13 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     }
 
     stage.renderer.render(scene, camera);
+    bubble.hidden = state.phase !== 'playing' || state.time - player.speechTime >= 1.8 || !player.speech;
+    if (!bubble.hidden) {
+      speechPoint.set(player.x, 1.8, player.z).project(camera);
+      bubble.textContent = player.speech;
+      bubble.style.left = (surface.offsetLeft + (speechPoint.x + 1) * surface.clientWidth / 2) + 'px';
+      bubble.style.top = (surface.offsetTop + (1 - speechPoint.y) * surface.clientHeight / 2) + 'px';
+    }
   }
 
   function resize(width: number, height: number): void {
@@ -917,6 +995,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   }
 
   function dispose(): void {
+    bubble.remove();
     disposeGeometries(flyerGeoms);
     disposeGeometries(projGeoms);
     disposeGeometries(mobGeoms);

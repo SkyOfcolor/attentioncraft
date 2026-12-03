@@ -1,7 +1,9 @@
 import type * as THREE from 'three';
 import { createVoxelGeometry } from '@shared/voxel/meshBuilder';
 
-export interface ProjectileGeometries {
+import { createParadeEffects } from './paradeEffects';
+
+export interface ProjectileGeometries extends ReturnType<typeof createParadeEffects> {
   arrowGold: THREE.BufferGeometry;
   arrowRose: THREE.BufferGeometry;
   arrowSky: THREE.BufferGeometry;
@@ -10,6 +12,11 @@ export interface ProjectileGeometries {
   guidedMissile: THREE.BufferGeometry;
   geminiJet: THREE.BufferGeometry;
   onigiri: THREE.BufferGeometry;
+  triceratops: THREE.BufferGeometry;
+  stegosaur: THREE.BufferGeometry;
+  flowerFloat: THREE.BufferGeometry;
+  starFloat: THREE.BufferGeometry;
+  flatbread: THREE.BufferGeometry;
   riceShard: THREE.BufferGeometry;
   giantWhale: THREE.BufferGeometry;
   enemyShot: THREE.BufferGeometry;
@@ -39,8 +46,53 @@ function createArrowGeometry(
   });
 }
 
+function createDinosaur(horned: boolean): THREE.BufferGeometry {
+  return createVoxelGeometry((b) => {
+    const hide = horned ? '#54bd99' : '#9b85dd';
+    b.boxCenter(0, 0, 0, 0.65, 0.5, 1.05, hide);
+    b.boxCenter(0, 0.1, -0.64, 0.5, 0.38, 0.45, hide);
+    b.boxCenter(0, 0, 0.72, 0.23, 0.23, 0.62, hide);
+    for (const x of [-0.25, 0.25]) {
+      for (const z of [-0.32, 0.32]) b.boxCenter(x, -0.27, z, 0.19, 0.29, 0.2, hide);
+    }
+    if (horned) {
+      b.boxCenter(0, 0.23, -0.44, 0.9, 0.46, 0.21, '#32997c');
+      for (const x of [-0.21, 0.21]) b.boxCenter(x, 0.31, -0.78, 0.09, 0.12, 0.43, '#fff0c0');
+      b.boxCenter(0, 0.23, -0.91, 0.1, 0.15, 0.17, '#fff0c0');
+    } else {
+      for (const z of [-0.32, 0, 0.32, 0.61]) b.boxCenter(0, 0.3, z, 0.15, 0.41, 0.21, '#ff9477');
+    }
+  });
+}
+
+function createFloat(floral: boolean): THREE.BufferGeometry {
+  return createVoxelGeometry((b) => {
+    b.boxCenter(0, 0, 0, 0.82, 0.32, 1.25, floral ? '#f06c95' : '#5579cd');
+    for (const x of [-0.43, 0.43]) {
+      for (const z of [-0.4, 0.4]) b.boxCenter(x, -0.13, z, 0.18, 0.34, 0.31, '#373145');
+    }
+    const points = floral ? 4 : 5;
+    for (let i = 0; i < points; i++) {
+      const angle = i * Math.PI * 2 / points;
+      b.boxCenter(Math.sin(angle) * 0.31, 0.31, Math.cos(angle) * 0.31,
+        floral ? 0.36 : 0.21, 0.2, floral ? 0.36 : 0.21, floral ? '#ffe1ec' : '#ffe377');
+    }
+    b.boxCenter(0, 0.38, 0, 0.36, 0.23, 0.36, '#ffbc52');
+  });
+}
+
 export function createProjectileGeometries(): ProjectileGeometries {
   return {
+    ...createParadeEffects(),
+    triceratops: createDinosaur(true),
+    stegosaur: createDinosaur(false),
+    flowerFloat: createFloat(true),
+    starFloat: createFloat(false),
+    flatbread: createVoxelGeometry((b) => {
+      b.boxCenter(0, 0, 0, 1.05, 0.18, 0.75, '#dc9241');
+      b.boxCenter(0, 0, 0, 0.75, 0.19, 1.05, '#edaf54');
+      for (const x of [-0.24, 0, 0.24]) b.boxCenter(x, 0.11, x, 0.14, 0.04, 0.21, '#985523');
+    }),
     arrowGold: createArrowGeometry('#ffe26a'),
     arrowRose: createArrowGeometry('#ff7da8'),
     arrowSky: createArrowGeometry('#68dcff'),

@@ -479,6 +479,15 @@ export function buildCharacterSpec(id: CharacterId): CharacterSpec {
     }
   });
 
+  if (id === 'chenzong') {
+    addBone('paradeHat', 'head', [0, 8.6, 0], (m) => {
+      m.boxCenter(0, 0.4, 0, 10, 1, 10, '#11756f');
+      m.boxCenter(0, 2, 0, 7.8, 3, 7.8, '#18998a');
+      m.boxCenter(0, 1.2, 0, 8, 0.7, 8, '#f5bd58');
+      for (const z of [-2.3, 0, 2.3]) m.boxCenter(0, 4.1, z, 1.3, 1.8, 1.6, '#ffae54');
+    });
+  }
+
   addBone('faceMesh', 'head', [0, 0, 0], (m) => {
     m.faceQuad(-4, 0, 4.035, 8, 8);
   });

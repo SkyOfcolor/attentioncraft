@@ -2,7 +2,7 @@ import type { CharacterId } from '@shared/characters/types';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
 
-export type WeaponKind = 'crossbow' | 'spread' | 'cannon' | 'laser' | 'onigiri';
+export type WeaponKind = 'crossbow' | 'spread' | 'cannon' | 'laser' | 'onigiri' | 'parade';
 
 export type SfxCue =
   | 'arrow'
@@ -26,6 +26,19 @@ export type PlayerBulletMeshId =
   | 'cannonRound'
   | 'guidedMissile'
   | 'onigiri'
+  | 'triceratops'
+  | 'stegosaur'
+  | 'flowerFloat'
+  | 'starFloat'
+  | 'rex'
+  | 'pterosaur'
+  | 'mosasaur'
+  | 'dragon'
+  | 'ankylosaur'
+  | 'raptor'
+  | 'spine'
+  | 'goldBread'
+  | 'flatbread'
   | 'riceShard';
 
 export type EnemyBulletMeshId =
@@ -58,7 +71,7 @@ export type EnemyType =
   | 'boss_dragon'
   | 'boss_claude';
 
-export type PickupKind = 'swap' | 'skill' | 'heart';
+export type PickupKind = 'swap' | 'skill' | 'heart' | 'envelope';
 
 export type BiomeId = 'overworld' | 'nether' | 'sky' | 'end';
 
@@ -97,6 +110,11 @@ export interface PlayerState {
   hp: number;
   maxHp: number;
   skills: number;
+  breadCount: number;
+  burstLeft: number;
+  burstCd: number;
+  speechTime: number;
+  speech: string;
   fireCd: number;
   laserTickCd: number;
   invuln: number;
@@ -111,6 +129,9 @@ export interface Bullet {
   vz: number;
   dmg: number;
   mesh: PlayerBulletMeshId;
+  paradeHits?: Set<Enemy>;
+  volley?: Map<Enemy, number>;
+  visualOnly?: boolean;
   pierce?: number;
   lastHit?: Enemy | null;
   onigiri?: boolean;

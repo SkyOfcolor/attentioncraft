@@ -1,3 +1,4 @@
+import { fireParade } from './parade';
 import { hexToSrgbTuple, ROSTER } from './constants';
 import type { Enemy, SimulationEvents, SimulationState } from './types';
 
@@ -75,8 +76,9 @@ export function detonateOnigiri(
 export function triggerPlayerSkill(state: SimulationState, events: SimulationEvents): void {
   if (state.phase !== 'playing' || state.player.skills <= 0) return;
 
-  state.player.skills--;
   const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
+  if (!ch.skillName) return;
+  state.player.skills--;
   state.shake = 0.45;
   events.onToast(`✦ 符卡发动：${ch.label} · ${ch.skillName}`);
 
@@ -298,6 +300,10 @@ export function firePrimaryWeapon(
       state.bullets.push({ x, z: z - 0.45, vx: 0, vz: -46, dmg: 1.1, mesh: 'cannonRound' });
     }
     state.player.fireCd = 0.115 / od;
+  } else if (ch.weapon === 'parade') {
+    fireParade(state, x, z);
+    events.onSfx('arrow');
+    state.player.fireCd = 0.28 / od;
   } else if (ch.weapon === 'onigiri') {
     events.onSfx('onigiri');
     state.bullets.push({

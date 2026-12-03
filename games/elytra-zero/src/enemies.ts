@@ -1,3 +1,4 @@
+import { paradeImpact } from './parade';
 import { BEST_KEY, getBiomeForWave, ROSTER, X_LIM } from './constants';
 import type { Enemy, PickupKind, SimulationEvents, SimulationState } from './types';
 import { detonateOnigiri, spawnParticles } from './weapons';
@@ -14,13 +15,14 @@ function saveBestScore(bestScore: number): void {
 
 export function spawnEnemy(state: SimulationState, events: SimulationEvents): void {
   const wave = state.wave;
+  const growth = (wave - 1) / (wave + 7);
   const hasBoss = state.enemies.some(
     (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
   );
   if (wave % 3 === 0 && !hasBoss) {
     const isClaude = wave % 6 === 0;
     if (isClaude) {
-      const hp = 85 + wave * 18;
+      const hp = 54 + 54 * growth;
       state.enemies.push({
         type: 'boss_claude',
         x: 0,
@@ -39,7 +41,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       });
       events.onToast('⚠ BOSS 降临：CLAUDE · 琥珀星芒魔女');
     } else {
-      const hp = 68 + wave * 16;
+      const hp = 36 + 48 * growth;
       state.enemies.push({
         type: 'boss_dragon',
         x: 0,
@@ -69,7 +71,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
   if (groundCount < 2 && r < 0.24) {
     const gx = (Math.random() - 0.5) * 16;
     if (bm.id === 'nether') {
-      const hp = 8 + wave * 1.6;
+      const hp = 6 + 6 * growth;
       state.enemies.push({
         type: 'nether_turret',
         ground: true,
@@ -87,7 +89,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
         color: '#ff7d24',
       });
     } else if (bm.id === 'end') {
-      const hp = 7 + wave * 1.4;
+      const hp = 5 + 5 * growth;
       state.enemies.push({
         type: 'end_crystal_tower',
         ground: true,
@@ -105,7 +107,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
         color: '#e855ff',
       });
     } else {
-      const hp = 6 + wave * 1.2;
+      const hp = 4 + 5 * growth;
       state.enemies.push({
         type: 'skeleton_tower',
         ground: true,
@@ -127,7 +129,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
   }
 
   if ((bm.id === 'end' && r < 0.56) || (bm.id === 'sky' && r < 0.36)) {
-    const hp = 5 + Math.floor(wave * 0.9);
+    const hp = 4 + 4 * growth;
     state.enemies.push({
       type: 'shulker',
       x,
@@ -144,7 +146,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       color: '#9f72b2',
     });
   } else if ((bm.id === 'nether' && r < 0.52) || (wave >= 2 && r < 0.38)) {
-    const hp = 11 + wave * 2;
+    const hp = 7 + 8 * growth;
     state.enemies.push({
       type: 'ghast',
       x: Math.max(-8, Math.min(8, x)),
@@ -161,7 +163,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       color: '#e5eaef',
     });
   } else if ((bm.id === 'nether' && r < 0.85) || (wave >= 2 && r < 0.6)) {
-    const hp = 5 + Math.floor(wave * 1.0);
+    const hp = 4 + 5 * growth;
     state.enemies.push({
       type: 'blaze',
       x,
@@ -178,13 +180,13 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       color: '#ff9d2b',
     });
   } else if (r < 0.8) {
-    const hp = 3 + Math.floor(wave * 0.55);
+    const hp = 3 + 3 * growth;
     state.enemies.push({
       type: 'creeper',
       x,
       z: -17,
       vx: 0,
-      vz: 7.2 + wave * 0.3,
+      vz: 6.8 + 2 * growth,
       hp,
       maxHp: hp,
       radius: 0.95,
@@ -195,14 +197,14 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       color: '#59a848',
     });
   } else {
-    const hp = 2 + Math.floor(wave * 0.45);
+    const hp = 2 + 3 * growth;
     state.enemies.push({
       type: 'phantom',
       x,
       z: -17,
       baseX: x,
       vx: 0,
-      vz: 6.6 + wave * 0.28,
+      vz: 6.2 + 2 * growth,
       hp,
       maxHp: hp,
       radius: 0.95,
@@ -415,9 +417,15 @@ export function updateEnemiesAndCollisions(
 
     for (let j = state.bullets.length - 1; j >= 0; j--) {
       const b = state.bullets[j];
-      if (b.lastHit === e) continue;
+      if (b.visualOnly || b.lastHit === e || b.paradeHits?.has(e)) continue;
       if (Math.hypot(b.x - e.x, b.z - e.z) < e.radius + 0.5) {
-        e.hp -= b.dmg;
+        const hits = b.volley?.get(e) ?? 0;
+        if (hits >= 2) continue;
+        b.volley?.set(e, hits + 1);
+        e.hp -= hits === 1 ? b.dmg / 2 : b.dmg;
+        paradeImpact(state, b, e);
+        b.paradeHits?.add(e);
+        if (b.mesh === 'rex') b.dmg = 2.8 * (b.pierce === 3 ? 1.2 : 0.8);
         e.flash = 0.09;
         if (b.onigiri) {
           detonateOnigiri(state, events, b.x, b.z);
@@ -478,10 +486,10 @@ export function updateEnemiesAndCollisions(
         state.beams = [];
       }
       state.waveKills++;
-      if (isBoss || state.waveKills >= state.waveQuota) {
+      if (isBoss || (state.wave % 3 !== 0 && state.waveKills >= state.waveQuota)) {
         state.wave++;
         state.waveKills = 0;
-        state.waveQuota = 9 + state.wave * 2;
+        state.waveQuota = 9 + Math.min(7, Math.floor((state.wave - 1) / 2));
       }
       events.onHudDirty();
       continue;

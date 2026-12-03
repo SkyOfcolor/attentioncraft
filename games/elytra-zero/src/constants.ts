@@ -10,7 +10,7 @@ export function hexToSrgbTuple(hex: string): RgbTuple {
   return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
 }
 
-export const ROSTER: readonly RosterEntry[] = [
+const pilots = [
   {
     id: 'Chiyo',
     label: 'CHIYO',
@@ -60,7 +60,19 @@ export const ROSTER: readonly RosterEntry[] = [
     elytraTint: [0.64, 0.82, 0.98],
     weapon: 'onigiri',
   },
-];
+  {
+    id: 'chenzong',
+    label: 'David',
+    skillName: '',
+    tokenHex: '#ffae54',
+    tokenRgb: hexToSrgbTuple('#ffae54'),
+    hasDragonWings: false,
+    elytraTint: [0.3, 0.85, 0.74],
+    weapon: 'parade',
+  },
+] as const satisfies readonly RosterEntry[];
+
+export const ROSTER: readonly (RosterEntry & { id: (typeof pilots)[number]['id'] })[] = pilots;
 
 export const BIOMES: readonly BiomeSpec[] = [
   {

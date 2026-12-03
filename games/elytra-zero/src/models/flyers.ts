@@ -7,6 +7,7 @@ export interface FlyerGeometries {
   nyaruko: THREE.BufferGeometry;
   Gemini: THREE.BufferGeometry;
   ChatGPT: THREE.BufferGeometry;
+  chenzong: THREE.BufferGeometry;
   DeepSeek: THREE.BufferGeometry;
   gptWingL: THREE.BufferGeometry | null;
   gptWingR: THREE.BufferGeometry | null;
@@ -33,6 +34,7 @@ export function createFlyerGeometries(): FlyerGeometries {
     nyaruko: nyaruko.body,
     Gemini: gemini.body,
     ChatGPT: chatgpt.body,
+    chenzong: bakeFlyerCharacter('chenzong', {}).body,
     DeepSeek: deepseek.body,
     gptWingL: chatgpt.wingL,
     gptWingR: chatgpt.wingR,
