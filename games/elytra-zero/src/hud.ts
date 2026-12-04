@@ -69,7 +69,9 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
         const pct = boss.maxHp > 0 ? Math.max(0, (boss.hp / boss.maxHp) * 100) : 0;
         bossFillEl.style.width = `${pct}%`;
         if (bossNameEl) {
-          bossNameEl.textContent =
+          bossNameEl.textContent = boss.queen
+            ? (boss.queen.move === 'egg' || boss.queen.move === 'cocoon' ? '末影龙蛋' : `末影龙母 · 第 ${boss.queen.bar} / 2 条血`)
+            :
             boss.type === 'boss_claude'
               ? `CLAUDE · 琥珀星芒魔女 · W${state.wave}`
               : `ENDER DREADNOUGHT · 末影龙母舰 · W${state.wave}`;

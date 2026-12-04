@@ -1,3 +1,4 @@
+import { beginDive } from './dragonBattle';
 import { fireParade } from './parade';
 import { hexToSrgbTuple, ROSTER } from './constants';
 import type { Enemy, SimulationEvents, SimulationState } from './types';
@@ -11,6 +12,7 @@ export function spawnParticles(
   count = 10,
   speed = 7,
 ): void {
+  if (state.player.floatTime > 0) count = Math.ceil(count / 3);
   const rgb = hexToSrgbTuple(hexColor);
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -34,10 +36,22 @@ export function spawnParticles(
   }
 }
 
-export function applyEnemyDamage(enemy: Enemy, baseDmg: number): number {
-  const dealt = baseDmg * (enemy.weakenTimer > 0 ? 1.35 : 1.0);
-  enemy.hp -= dealt;
-  return dealt;
+export function applyEnemyDamage(enemy: Enemy, baseDmg: number, executeChance = 0.05): number {
+  if (enemy.dragon?.move === 'dive' || enemy.queen?.move === 'cocoon' || enemy.queen?.move === 'hatch') return 0;
+  const dealt = baseDmg * (enemy.dragon ? 0.75 : 1) * (enemy.weakenTimer > 0 ? 1.35 : 1.0);
+  const boss = enemy.type.startsWith('boss');
+  const marked = (enemy.goldTime ?? 0) > 0;
+  const damage = dealt * (marked && boss ? 1 + 0.05 * (enemy.goldMarks ?? 0) : 1);
+  if (enemy.dragon && !enemy.dragon.usedDive && enemy.hp - damage <= 0.1 * enemy.maxHp) {
+    const threshold = enemy.maxHp * 0.1;
+    const applied = Math.max(0, enemy.hp - threshold);
+    enemy.hp -= applied;
+    beginDive(enemy.dragon);
+    return applied;
+  }
+  enemy.hp -= damage;
+  if (marked && !boss && Math.random() < executeChance) enemy.hp = 0;
+  return damage;
 }
 
 export function triggerResonanceBurst(
@@ -146,14 +160,20 @@ export function triggerPlayerSkill(state: SimulationState, events: SimulationEve
   if (state.phase !== 'playing' || state.player.skills <= 0) return;
 
   const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
-  if (!ch.skillName) return;
+  if (!ch.skillName || (ch.weapon === 'parade' && state.player.floatTime > 0)) return;
   if (ch.id === 'ChatGPT' && state.player.gptOrbCharge > 0) return;
 
+  const boss = state.enemies.find(e => e.dragon && !e.dragon.usedDive && e.hp > 0 && e.hp <= e.maxHp * 0.3);
   state.player.skills--;
   state.shake = 0.45;
   events.onToast(`✦ 符卡发动：${ch.label} · ${ch.skillName}`);
 
-  if (ch.id === 'Chiyo') {
+  if (boss?.dragon) beginDive(boss.dragon);
+
+  if (ch.weapon === 'parade') {
+    state.player.floatTime = 6;
+    events.onSfx('skill');
+  } else if (ch.id === 'Chiyo') {
     castChiyoArrows(state, events, state.player.x, state.player.z);
   } else if (ch.id === 'Nyaruko') {
     events.onSfx('skill');
@@ -367,9 +387,9 @@ export function firePrimaryWeapon(
     }
     state.player.fireCd = 0.115 / od;
   } else if (ch.weapon === 'parade') {
-    fireParade(state, x, z, events);
+    fireParade(state, x, z);
     events.onSfx('arrow');
-    state.player.fireCd = 0.28 / od;
+    state.player.fireCd = (state.player.floatTime > 0 ? 0.56 : 0.28) / od;
   } else if (ch.weapon === 'onigiri') {
     events.onSfx('onigiri');
     state.bullets.push({

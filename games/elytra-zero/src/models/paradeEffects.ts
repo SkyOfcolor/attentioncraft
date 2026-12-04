@@ -139,7 +139,12 @@ export function createParadeEffects() {
     pterosaur: wingedOrMarine(false),
     mosasaur: wingedOrMarine(true),
     ankylosaur: armored(),
-    spine: stamp(shapes.spine, '#ae72ca', '#ffecb9', 0.12),
+    spine: createVoxelGeometry(b => {
+      b.boxCenter(0, 0, -0.32, 0.21, 0.12, 1.32, '#ddd3ff', 0.4);
+      b.boxCenter(0, 0, -1.06, 0.10, 0.1, 0.22, '#fff3ff', 0.7);
+      b.boxCenter(0, 0, 0.36, 0.57, 0.16, 0.14, '#bd80e5');
+      b.boxCenter(0, 0, 0.61, 0.13, 0.12, 0.44, '#976643');
+    }),
     envelope: stamp(shapes.envelope, '#dc343c', '#ffc956'),
     goldClaw: createVoxelGeometry(b => {
       for (let i = -2; i <= 2; i++) {

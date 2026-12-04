@@ -1,4 +1,6 @@
-import { paradeImpact } from './parade';
+import { updateQueen, queenTransition } from './dragonQueen';
+import { activeWind, createDragonBattle, updateDragon, windSpeed } from './dragonBattle';
+import { paradeImpact, specialDamage } from './parade';
 import { BEST_KEY, getBiomeForWave, ROSTER, X_LIM } from './constants';
 import type { Enemy, PickupKind, SimulationEvents, SimulationState } from './types';
 import { applyEnemyDamage, detonateOnigiri, spawnParticles } from './weapons';
@@ -46,6 +48,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
       const hp = 68 + wave * 16;
       state.enemies.push({
         type: 'boss_dragon',
+        dragon: ++state.dragonEncounters >= 2 ? createDragonBattle(state.dragonEncounters) : undefined,
         x: 0,
         z: -19,
         vx: 0,
@@ -62,7 +65,7 @@ export function spawnEnemy(state: SimulationState, events: SimulationEvents): vo
         weakenTimer: 0,
         resonanceCd: 0,
       });
-      events.onToast('⚠ BOSS 降临：末影龙母舰');
+      events.onToast(state.dragonEncounters >= 2 ? '末影龙母舰 · 紫焰形态' : '⚠ BOSS 降临：末影龙母舰');
     }
     events.onHudDirty();
     return;
@@ -265,8 +268,10 @@ export function updateEnemiesAndCollisions(
   state: SimulationState,
   events: SimulationEvents,
   dt: number,
-  onDamagePlayer: () => void,
+  onDamagePlayer: (amount?: number) => void,
 ): void {
+  const downwash = activeWind(state.enemies.find(enemy => enemy.dragon)?.dragon)?.down;
+  const movementDt = dt * windSpeed(0, 0, downwash);
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
     if (e.carriedTime !== undefined) {
@@ -275,11 +280,13 @@ export function updateEnemiesAndCollisions(
       if (e.carriedTime < 0.65) continue;
       e.hp = 0;
     }
+    if (e.goldTime && (e.goldTime -= dt) <= 0) e.goldMarks = 0;
+    if (e.swordTime && (e.swordTime -= dt) <= 0) e.swordStacks = 0;
     e.slowTimer = Math.max(0, e.slowTimer - dt);
     e.weakenTimer = Math.max(0, e.weakenTimer - dt);
     e.resonanceCd = Math.max(0, e.resonanceCd - dt);
     const isBossType = e.type === 'boss_dragon' || e.type === 'boss_claude';
-    const moveDt = dt * (e.slowTimer > 0 ? (isBossType ? 0.72 : 0.55) : 1.0);
+    const moveDt = movementDt * (1 - 0.12 * (e.swordStacks ?? 0)) * (e.slowTimer > 0 ? (isBossType ? 0.72 : 0.55) : 1.0);
     const fireDt = dt * (e.slowTimer > 0 ? (isBossType ? 0.82 : 0.70) : 1.0);
 
     e.age += moveDt;
@@ -412,11 +419,18 @@ export function updateEnemiesAndCollisions(
         }
         e.fireCd = 2.2;
       }
+    } else if (e.queen) {
+      updateQueen(e,e.queen,state,dt);
+      if (e.queen.move === 'cocoon' || e.queen.move === 'hatch') continue;
     } else if (e.type === 'boss_dragon') {
       if (e.z < -8.2) e.z += 4.5 * moveDt;
       else e.x = Math.sin(e.age * 0.9) * 6.2;
+      if (e.dragon && e.hp > 0) {
+        updateDragon(state,e,e.dragon,events,dt,onDamagePlayer);
+        if (e.dragon.move === 'dive') continue;
+      }
       e.fireCd -= fireDt;
-      if (e.fireCd <= 0) {
+      if (!e.dragon && e.fireCd <= 0) {
         const count = 7;
         for (let k = 0; k < count; k++) {
           const a = -0.85 + (k / (count - 1)) * 1.7 + Math.sin(e.age * 2) * 0.16;
@@ -469,7 +483,9 @@ export function updateEnemiesAndCollisions(
       if (b.visualOnly || b.lastHit === e || b.paradeHits?.has(e)) continue;
       if (Math.hypot(b.x - e.x, b.z - e.z) < e.radius + 0.5) {
         if (b.applySlow) {
-          e.slowTimer = Math.max(e.slowTimer, b.applySlow);
+          if (e.goldTime && (e.goldTime -= dt) <= 0) e.goldMarks = 0;
+    if (e.swordTime && (e.swordTime -= dt) <= 0) e.swordStacks = 0;
+    e.slowTimer = Math.max(e.slowTimer, b.applySlow);
         }
         if (b.applyWeaken) {
           e.weakenTimer = Math.max(e.weakenTimer, b.applyWeaken);
@@ -480,7 +496,7 @@ export function updateEnemiesAndCollisions(
         applyEnemyDamage(e, hits === 1 ? b.dmg / 2 : b.dmg);
         paradeImpact(state, b, e);
         b.paradeHits?.add(e);
-        if (b.mesh === 'rex') b.dmg = 2.8 * (b.pierce === 3 ? 1.2 : 0.8);
+        if (b.mesh === 'rex') b.dmg = specialDamage * (b.pierce === 3 ? 1.2 : 0.8) + state.player.rexBonus;
         e.flash = 0.09;
         if (b.onigiri) {
           detonateOnigiri(state, events, b.x, b.z);
@@ -508,6 +524,7 @@ export function updateEnemiesAndCollisions(
     }
 
     if (e.hp <= 0) {
+      if ((e.dragon || e.queen) && queenTransition(e,state,events)) continue;
       state.score += e.score;
       if (state.score > state.bestScore) {
         state.bestScore = state.score;
@@ -541,7 +558,7 @@ export function updateEnemiesAndCollisions(
         state.beams = [];
       }
       state.waveKills++;
-      if (isBoss || state.waveKills >= state.waveQuota) {
+      if (isBoss || (state.waveKills >= state.waveQuota && !state.enemies.some(mob => mob.type.startsWith('boss')))) {
         state.wave++;
         state.waveKills = 0;
         state.waveQuota = 9 + state.wave * 2;
@@ -551,7 +568,7 @@ export function updateEnemiesAndCollisions(
     }
 
     if (
-      !e.ground &&
+      !e.ground && e.queen?.move !== 'egg' && e.queen?.move !== 'aim' && e.queen?.move !== 'recover' &&
       Math.hypot(e.x - state.player.x, e.z - state.player.z) < e.radius + 0.65 &&
       state.player.invuln <= 0
     ) {

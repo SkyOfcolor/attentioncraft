@@ -44,6 +44,7 @@
             </div>
           </div>
           <div class="hud-actions">
+            <button type="button" class="hud-btn" data-guide-open aria-haspopup="dialog">图鉴</button>
             <button type="button" class="hud-btn" data-flight-lead>选首发</button>
             <button type="button" class="hud-btn hud-bomb" data-flight-skill>
               <span data-flight-skill-label>折跃箭阵 ×2</span>
@@ -97,14 +98,39 @@
           </div>
         </div>
 
-        <div class="flight-tokens" aria-label="换人图腾颜色说明">
-          <span><i style="background: #e2bd68"></i>Chiyo · 自瞄连弩</span>
-          <span><i style="background: #eb88b0"></i>Nyaruko · 干涉双箭</span>
-          <span><i style="background: #9d92f2"></i>Gemini · 机炮/空袭</span>
-          <span><i style="background: #eeeaff"></i>ChatGPT · 龙吼激光</span>
-          <span><i style="background: #5cb8f5"></i>DeepSeek · 破片饭团</span>
-              <span><i style="background: #ffae54"></i>David · 画大饼（丢饼攒概率，恐龙打输出，偶尔点名喊话；拾红包后散射金币 10 秒，点名有机会召来助战）</span>
-        </div>
+        <dialog class="flight-guide" data-guide aria-labelledby="guide-title">
+          <header><h2 id="guide-title">飞行图鉴</h2><form method="dialog"><button class="hud-btn">关闭</button></form></header>
+          <nav aria-label="图鉴分类">
+            <button class="hud-btn" data-guide-category="pilots" aria-pressed="true">角色</button>
+            <button class="hud-btn" data-guide-category="maps" aria-pressed="false">地图</button>
+            <button class="hud-btn" data-guide-category="items" aria-pressed="false">道具</button>
+            <button class="hud-btn" data-guide-category="bosses" aria-pressed="false">Boss</button>
+          </nav>
+          <section class="guide-gallery" data-guide-panel="pilots">
+            <article><img src="/assets/elytra-guide/chiyo.webp" width="480" height="300" loading="lazy" alt=""><h3>Chiyo</h3><p>单发金弩箭</p><details name="pilot-entry"><summary>普攻与技能</summary><dl><dt>普攻机制</dt><dd>自动瞄准前方扇区内最近的敌人，无目标时直射。</dd><dt>技能 · 折跃箭阵</dt><dd>清除身边敌弹，射出 8 支可贯穿、反弹并切开敌弹的金箭。</dd></dl></details></article>
+            <article><img src="/assets/elytra-guide/nyaruko.webp" width="480" height="300" loading="lazy" alt=""><h3>Nyaruko</h3><p>双色波形箭</p><details name="pilot-entry"><summary>普攻与技能</summary><dl><dt>普攻机制</dt><dd>蓝箭减速，粉箭使敌人虚弱。两种效果叠在同一目标上可触发共鸣。</dd><dt>技能 · 猫猫领域</dt><dd>清除近身敌弹并引爆已有的双重标记，随后 4.5 秒内射速更快、箭轨更宽。</dd></dl></details></article>
+            <article><img src="/assets/elytra-guide/gemini.webp" width="480" height="300" loading="lazy" alt=""><h3>Gemini</h3><p>双管机炮</p><details name="pilot-entry"><summary>普攻与技能</summary><dl><dt>普攻机制</dt><dd>两列炮弹平行向前连射，超频时中间再加一列。</dd><dt>技能 · 双子空袭</dt><dd>清空场上敌弹，呼叫两架战机从两侧向前轰炸。</dd></dl></details></article>
+            <article><img src="/assets/elytra-guide/chatgpt.webp" width="480" height="300" loading="lazy" alt=""><h3>ChatGPT</h3><p>持续龙息光束</p><details name="pilot-entry"><summary>普攻与技能</summary><dl><dt>普攻机制</dt><dd>对齐目标后，光束会持续伤害前方同一直线上的所有敌人。</dd><dt>技能 · 吞星龙息球</dt><dd>蓄力 2 秒吸收敌弹，随后向前释放龙息球。</dd></dl></details></article>
+            <article><img src="/assets/elytra-guide/deepseek.webp" width="480" height="300" loading="lazy" alt=""><h3>DeepSeek</h3><p>爆炸饭团</p><details name="pilot-entry"><summary>普攻与技能</summary><dl><dt>普攻机制</dt><dd>饭团命中或引信到时爆炸，向周围散出 6 枚碎片。</dd><dt>技能 · 巨鲸跃海</dt><dd>召唤巨鲸从身后向前冲过，撞击沿途敌人。</dd></dl></details></article>
+            <article><img src="/assets/elytra-guide/chenzong.webp" width="480" height="300" loading="lazy" alt=""><h3>David</h3><p>画饼，随机召出恐龙</p><details name="pilot-entry"><summary>普攻与技能</summary><dl><dt>普攻机制</dt><dd>恐龙起始概率 5%，每发普通大饼增加 1 个百分点。拾取红包后开启 10 秒金币散射。</dd><dt>技能 · 项目来了</dt><dd>乘上花车 6 秒，降低射速，每轮必出恐龙。红包期间恐龙也会散射。</dd></dl></details></article>
+          </section>
+          <section class="guide-gallery" data-guide-panel="maps" hidden>
+            <article><img src="/assets/elytra-guide/overworld.webp" width="480" height="300" loading="lazy" alt=""><h3>主世界 · 第 1–3 波</h3><p>海面与陆地，远征的起点。</p></article>
+            <article><img src="/assets/elytra-guide/nether.webp" width="480" height="300" loading="lazy" alt=""><h3>下界 · 第 4–6 波</h3><p>穿过下界传送门，进入熔岩地带。</p></article>
+            <article><img src="/assets/elytra-guide/sky.webp" width="480" height="300" loading="lazy" alt=""><h3>空岛 · 第 7–9 波</h3><p>穿过以太萤石水门，飞越云层与浮岛。</p></article>
+            <article><img src="/assets/elytra-guide/end.webp" width="480" height="300" loading="lazy" alt=""><h3>末地 · 第 10–12 波</h3><p>穿过末地传送门进入虚空，第 13 波回到主世界。</p></article>
+          </section>
+          <section class="guide-gallery" data-guide-panel="items" hidden>
+            <article><img src="/assets/elytra-guide/totem.webp" width="480" height="300" loading="lazy" alt=""><h3>不死图腾</h3><p>按拾取时的颜色换人。与当前角色相同时，获得技能充能和短暂超频。</p></article>
+            <article><img src="/assets/elytra-guide/star.webp" width="480" height="300" loading="lazy" alt=""><h3>下界之星</h3><p>技能次数 +1，最多储存 5 次。</p></article>
+            <article><img src="/assets/elytra-guide/apple.webp" width="480" height="300" loading="lazy" alt=""><h3>金苹果</h3><p>回复 1 点生命，最多恢复至满血。</p></article>
+            <article><img src="/assets/elytra-guide/envelope.webp" width="480" height="300" loading="lazy" alt=""><h3>红包 · David 专属</h3><p>开启 10 秒金币散射，并掉落一颗金苹果或一枚下界之星。</p></article>
+          </section>
+          <section class="guide-gallery" data-guide-panel="bosses" hidden>
+            <article><img src="/assets/elytra-guide/mothership.webp" width="480" height="300" loading="lazy" alt=""><h3>末影龙母舰 · 第 3、9、15… 波</h3><dl><dt>基础技能</dt><dd>扇形弹</dd><dt>高阶技能</dt><dd>末影龙火球、快速火球、翼击、俯冲轰炸、龙息</dd></dl><h3>末影龙母 · 第三次遭遇时破壳</h3><dl><dt>基础技能</dt><dd>裂晶飞羽、掠空突袭</dd><dt>高阶技能</dt><dd>狂翼连射、折翼回袭、虚空穿梭、裂隙爆弹</dd></dl></article>
+            <article><img src="/assets/elytra-guide/claude.webp" width="480" height="300" loading="lazy" alt=""><h3>Claude · 琥珀星芒魔女 · 第 6、12、18… 波</h3><dl><dt>基础技能</dt><dd>旋转星弹</dd><dt>高阶技能</dt><dd>强化旋转星弹、双重光束</dd></dl></article>
+          </section>
+        </dialog>
 
         <div class="flight-legend">
           <span>移动：WASD / 方向键 / 触屏任意处滑动摇杆</span>

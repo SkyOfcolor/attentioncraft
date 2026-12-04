@@ -119,9 +119,11 @@ export interface PlayerState {
   hp: number;
   maxHp: number;
   skills: number;
+  rexBonus: number;
   breadCount: number;
+  envelopeBonusStacks: number;
+  floatTime: number;
   envelopeTime: number;
-  assistUsed: boolean;
   burstCd: number;
   speechTime: number;
   speech: string;
@@ -146,6 +148,15 @@ export interface Bullet {
   volley?: Map<Enemy, number>;
   visualOnly?: boolean;
   markAngle?: number;
+  attached?: Enemy;
+  strikes?: number;
+  pulseCd?: number;
+  chainTarget?: Enemy;
+  leapTime?: number;
+  devoured?: boolean;
+  paradeLaunch?: import('./parade').Dinosaur;
+  heading?: number;
+  flightBoost?: number;
   spineDelay?: number;
   breachTarget?: Enemy;
   breachDelay?: number;
@@ -171,6 +182,7 @@ export interface Bullet {
 }
 
 export interface EnemyBullet {
+  riftAge?: number;
   x: number;
   z: number;
   vx: number;
@@ -181,6 +193,8 @@ export interface EnemyBullet {
 }
 
 export interface Enemy {
+  queen?: import('./dragonQueen').DragonQueen;
+  dragon?: import('./dragonBattle').DragonBattle;
   type: EnemyType;
   ground?: boolean;
   x: number;
@@ -200,6 +214,10 @@ export interface Enemy {
   slowTimer: number;
   weakenTimer: number;
   resonanceCd: number;
+  goldMarks?: number;
+  goldTime?: number;
+  swordStacks?: number;
+  swordTime?: number;
   carriedTime?: number;
 }
 
@@ -316,6 +334,7 @@ export interface SimulationState {
   score: number;
   bestScore: number;
   wave: number;
+  dragonEncounters: number;
   waveKills: number;
   waveQuota: number;
   spawnTimer: number;

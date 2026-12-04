@@ -63,7 +63,7 @@ const pilots = [
   {
     id: 'chenzong',
     label: 'David',
-    skillName: '',
+    skillName: '项目来了',
     tokenHex: '#ffae54',
     tokenRgb: hexToSrgbTuple('#ffae54'),
     hasDragonWings: false,

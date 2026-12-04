@@ -1,64 +1,86 @@
 import { applyEnemyDamage, castChiyoArrows, spawnParticles } from './weapons';
 import type { Bullet, Enemy, SimulationEvents, SimulationState } from './types';
 
-const ordinaryDamage = 0.85;
-const specialDamage = 2.8;
-const promises = ['jay 过来一下', 'chiyo 过来一下', '大家努努力', '多加班，现在正是闯的时候'];
+const ordinaryDamage = 1;
+export const specialDamage = 3.5;
+const promises = ['jay 过来一下', 'dylan 过来一下', '大家努努力', '多加班，现在正是闯的时候'];
 const pool = [
   ['rex', 5], ['triceratops', 10], ['pterosaur', 10], ['stegosaur', 20],
   ['mosasaur', 15], ['dragon', 5], ['ankylosaur', 15], ['raptor', 20],
 ] as const;
 
-export function fireParade(state: SimulationState, x: number, z: number, events: SimulationEvents) {
+export function rollEnvelopeCall(state: SimulationState, events: SimulationEvents) {
+  if (Math.random() >= 0.02) return;
   const player = state.player;
-  if (Math.random() >= Math.min(1, 0.05 + player.breadCount * 0.01)) {
+  const line = Math.floor(Math.random() * 2);
+  player.speechTime = state.time;
+  player.speech = promises[line];
+  if (Math.random() >= 0.5) return;
+
+  const x = player.x;
+  const z = player.z - 1.5;
+  const allyX = x + (x > 0 ? -2 : 2);
+  const jay = line === 0;
+  state.bullets.push({ x: allyX, z, vx: 0, vz: -1, dmg: 0, visualOnly: true,
+    mesh: jay ? 'jayAssist' : 'chiyoAssist', ttl: 1.25 });
+  if (jay) {
+    events.onSfx('cannon');
+    for (let i = -1; i <= 1; i++) {
+      state.bullets.push({ x: allyX, z, vx: i * 5, vz: -26, dmg: 4.2,
+        mesh: 'guidedMissile', homing: true, aoe: 2.2, missileTrail: true });
+    }
+  } else {
+    castChiyoArrows(state, events, allyX, z);
+  }
+  events.onToast(jay ? 'Jay 助战 · 追踪齐射' : 'Chiyo 助战 · 箭阵');
+}
+
+export function fireParade(state: SimulationState, x: number, z: number) {
+  const player = state.player;
+  if (player.floatTime <= 0 && Math.random() >= Math.min(1, 0.05 + player.breadCount * 0.01)) {
     player.breadCount++;
     state.bullets.push({ x, z, vx: 0, vz: -29, dmg: ordinaryDamage, mesh: 'flatbread' });
     if (state.time - player.speechTime >= 6 && Math.random() < 0.02) {
       player.speechTime = state.time;
-      const line = Math.floor(Math.random() * promises.length);
-      player.speech = promises[line];
-      if (line < 2 && player.envelopeTime > 0 && !player.assistUsed && Math.random() < 0.5) {
-        player.assistUsed = true;
-        const allyX = x + (x > 0 ? -2 : 2);
-        const jay = line === 0;
-        state.bullets.push({ x: allyX, z, vx: 0, vz: -1, dmg: 0, visualOnly: true,
-          mesh: jay ? 'jayAssist' : 'chiyoAssist', ttl: 1.25 });
-        if (jay) {
-          events.onSfx('cannon');
-          for (let i = -1; i <= 1; i++) {
-            state.bullets.push({ x: allyX, z, vx: i * 5, vz: -26, dmg: 4.2,
-              mesh: 'guidedMissile', homing: true, aoe: 2.2, missileTrail: true });
-          }
-        } else {
-          castChiyoArrows(state, events, allyX, z);
-        }
-        events.onToast(jay ? 'Jay 助战 · 追踪齐射' : 'Chiyo 助战 · 箭阵');
-      }
+      player.speech = promises[2 + Math.floor(Math.random() * 2)];
     }
-    if (Math.random() < 0.001) {
+    const envelopeChance = Math.min(1, 0.001 + player.envelopeBonusStacks * 0.05);
+    if (Math.random() < envelopeChance) {
+      player.envelopeBonusStacks = 0;
       state.pickups.push({ x, z: z - 2, kind: 'envelope', startIdx: 0, age: 0 });
     }
     return;
   }
 
   player.breadCount = 0;
+  if (player.envelopeTime <= 0 && player.floatTime <= 0) {
+    player.envelopeBonusStacks = Math.min(20, player.envelopeBonusStacks + 1);
+  }
+  launchRandomDinosaur(state, x, z);
+}
+
+export function launchRandomDinosaur(state: SimulationState, x: number, z: number, fanAngle?: number) {
   let roll = Math.random() * 100;
   for (const [mesh, weight] of pool) {
     roll -= weight;
     if (roll >= 0) continue;
-    launchDinosaur(state, x, z, mesh);
+    if (fanAngle !== undefined) {
+      state.bullets.push({ mesh, x, z, vx: 24 * Math.sin(fanAngle), vz: -24 * Math.cos(fanAngle),
+        dmg: 0, visualOnly: true, ttl: 0.18, paradeLaunch: mesh, heading: fanAngle });
+    } else {
+      launchDinosaur(state, x, z, mesh, 0, state.player.floatTime > 0 ? 1.25 : 1);
+    }
     return;
   }
 }
 
 export type Dinosaur = typeof pool[number][0];
 
-export function launchDinosaur(state: SimulationState, x: number, z: number, mesh: Dinosaur) {
-  const shot: Bullet = { x, z, vx: 0, vz: -16, dmg: specialDamage, mesh };
+export function launchDinosaur(state: SimulationState, x: number, z: number, mesh: Dinosaur, heading = 0, flightBoost = 1) {
+  const shot: Bullet = { x, z, vx: 0, vz: -16, dmg: specialDamage, mesh, heading, flightBoost };
   switch (mesh) {
     case 'rex':
-      shot.dmg *= 2.2;
+      shot.dmg = shot.dmg * 2.2 + state.player.rexBonus;
       shot.pierce = 3;
       shot.paradeHits = new Set();
       break;
@@ -76,9 +98,7 @@ export function launchDinosaur(state: SimulationState, x: number, z: number, mes
       shot.paradeHits = new Set();
       break;
     case 'stegosaur': {
-      const volley = new Map<Enemy, number>();
-      state.bullets.push({ ...shot, mesh: 'spine', dmg: specialDamage * 0.75, volley });
-      shot.volley = volley;
+      swordWave(state, shot);
       shot.spineDelay = 0.65;
       shot.visualOnly = true;
       shot.vz = -12;
@@ -113,9 +133,11 @@ export function launchDinosaur(state: SimulationState, x: number, z: number, mes
       const damage = specialDamage * Math.min(1.5, 5 / Math.max(1, targets.length));
       for (const target of targets) {
         applyEnemyDamage(target, damage);
+        target.goldMarks = (target.goldMarks ?? 0) + 1;
+        target.goldTime = 4;
         target.flash = 0.2;
         state.bullets.push({ x: target.x, z: target.z, vx: 0, vz: 0, dmg: 0,
-          mesh: 'goldClaw', visualOnly: true, ttl: 0.65, markAngle: -0.56 });
+          mesh: 'goldClaw', visualOnly: true, ttl: 4, attached: target, pulseCd: 1, markAngle: -0.56 });
         state.shockwaves.push({ x: target.x, z: target.z, r: 0, maxR: 1.6, life: 0.3, tint: [1, 0.8, 0.3] });
       }
       // The entrance seal is visible even when there are no targets.
@@ -131,11 +153,35 @@ export function launchDinosaur(state: SimulationState, x: number, z: number, mes
     case 'raptor':
       shot.dmg *= 0.8;
       shot.vz = -22;
+      shot.strikes = 5;
+      shot.pulseCd = 0;
+      shot.visualOnly = true;
       break;
-    default:
-      shot.dmg *= 1.5;
+    case 'ankylosaur':
+      shot.strikes = 4;
+      shot.pulseCd = 0;
+      shot.visualOnly = true;
+      shot.vz = -4;
+      break;
+  }
+  if (shot.vz < 0 && mesh !== 'dragon') {
+    const speed = -shot.vz * flightBoost;
+    shot.vx = speed * Math.sin(heading);
+    shot.vz = -speed * Math.cos(heading);
+  } else if (mesh === 'dragon') {
+    shot.vx *= flightBoost;
+    shot.vz *= flightBoost;
   }
   state.bullets.push(shot);
+}
+
+export function swordWave(state: SimulationState, shot: Bullet) {
+  for (let i = 0; i < 4; i++) {
+    const angle = (shot.heading ?? 0) + (i / 3 - 0.5) * Math.PI / 4;
+    const speed = 9 * (shot.flightBoost ?? 1);
+    state.bullets.push({ x: shot.x, z: shot.z, vx: speed * Math.sin(angle), vz: -speed * Math.cos(angle),
+      dmg: specialDamage * 0.75, mesh: 'spine' });
+  }
 }
 
 export function forwardTarget(state: SimulationState, b: Bullet, exclude?: Enemy) {
@@ -150,7 +196,20 @@ export function forwardTarget(state: SimulationState, b: Bullet, exclude?: Enemy
 }
 
 export function paradeImpact(state: SimulationState, b: Bullet, enemy: Enemy) {
+  if (b.mesh === 'spine') {
+    enemy.swordTime = 2;
+    enemy.swordStacks = Math.min(5, (enemy.swordStacks ?? 0) + 1);
+    state.bullets.push({ ...b, vx: 0, vz: 0, attached: enemy, visualOnly: true, ttl: 2,
+      markAngle: Math.atan2(-b.vx, -b.vz) });
+  }
   if (b.mesh === 'rex') {
+    if (!b.devoured && !enemy.type.startsWith('boss') && !enemy.ground && !/tower|turret/.test(enemy.type)) {
+      b.devoured = true;
+      enemy.hp = 0;
+      state.player.rexBonus += 0.5;
+      state.shockwaves.push({ x: enemy.x, z: enemy.z, r: 1.5, maxR: 2.5, life: 0.38, tint: [1, 0.29, 0.12] });
+      spawnParticles(state, enemy.x, 0.6, enemy.z, '#ffb461', 16, 5);
+    }
     spawnParticles(state, enemy.x, 0.5, enemy.z, '#ff7045', 5 + 2 * (b.paradeHits?.size ?? 0), 5);
   } else if (b.mesh === 'triceratops') {
     state.shockwaves.push({ x: enemy.x, z: enemy.z, r: 0, maxR: 1.9, life: 0.28, tint: [0.55, 0.91, 0.68] });
@@ -158,6 +217,8 @@ export function paradeImpact(state: SimulationState, b: Bullet, enemy: Enemy) {
     spawnParticles(state, enemy.x, 0.8, enemy.z, '#9af5ff', 8, 3);
     if (b.pierce === 1 || !forwardTarget(state, b, enemy)) {
       b.pierce = 1;
+    }
+    {
       if (enemy.hp > 0 && !enemy.type.startsWith('boss') && !enemy.ground &&
           !enemy.type.includes('tower') && !enemy.type.includes('turret') && Math.random() < 0.25) {
         enemy.carriedTime = 0;
@@ -174,20 +235,19 @@ export function paradeImpact(state: SimulationState, b: Bullet, enemy: Enemy) {
     enemy.z = Math.min(enemy.z, Math.max(-19, enemy.z - enemy.radius * 10));
   }
   if (b.mesh === 'raptor') {
-    applyEnemyDamage(enemy, b.dmg);
     for (const angle of [-0.65, 0.65]) {
       state.bullets.push({ x: enemy.x, z: enemy.z, vx: 0, vz: 0, dmg: 0, mesh: 'clawMark',
         visualOnly: true, ttl: angle < 0 ? 0.46 : 0.56, markAngle: angle });
     }
   }
-  if (b.mesh !== 'mosasaur' && b.mesh !== 'ankylosaur') return;
-  const water = b.mesh === 'mosasaur';
-  state.shockwaves.push({ x: enemy.x, z: enemy.z, r: 0.2, maxR: water ? 4.6 : 1.6, life: 0.35,
-    tint: water ? [0.3, 0.9, 1] : [1, 0.7, 0.35] });
-  let remaining = water ? 3 : 2;
+  if (b.mesh !== 'mosasaur') return;
+  state.shockwaves.push({ x: enemy.x, z: enemy.z, r: 0.2, maxR: 4.6, life: 0.35,
+    tint: [0.3, 0.9, 1] });
+  applyEnemyDamage(enemy, specialDamage * 0.5);
+  let remaining = 3;
   for (const other of state.enemies) {
-    if (other === enemy || other.hp <= 0 || (!water && other.z > enemy.z)) continue;
-    if (Math.hypot(other.x - enemy.x, other.z - enemy.z) > other.radius + (water ? 4.6 : 1.6)) continue;
+    if (other === enemy || other.hp <= 0) continue;
+    if (Math.hypot(other.x - enemy.x, other.z - enemy.z) > other.radius + 4.6) continue;
     applyEnemyDamage(other, specialDamage * 0.5);
     other.flash = 0.12;
     if (--remaining === 0) break;

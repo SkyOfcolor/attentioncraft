@@ -60,6 +60,28 @@ if (canvas) {
     inputState.pointerZ = clamp(ny * 13.8 * vScale - 1.0, Z_TOP, Z_BOT);
   };
 
+  const guide = document.querySelector<HTMLDialogElement>('[data-guide]');
+  const opener = document.querySelector<HTMLButtonElement>('[data-guide-open]');
+  if (guide && opener) {
+    let resumeOnClose = false;
+    opener.addEventListener('click', () => {
+      resumeOnClose = sim.state.phase === 'playing';
+      if (resumeOnClose) sim.togglePause();
+      guide.showModal();
+    });
+    guide.addEventListener('close', () => {
+      if (resumeOnClose && sim.state.phase === 'paused') sim.resumeGame();
+      resumeOnClose = false;
+    });
+    guide.addEventListener('keydown', event => event.stopPropagation());
+    const buttons = guide.querySelectorAll<HTMLButtonElement>('[data-guide-category]');
+    const panels = guide.querySelectorAll<HTMLElement>('[data-guide-panel]');
+    buttons.forEach(button => button.addEventListener('click', () => {
+      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      panels.forEach(panel => { panel.hidden = panel.dataset.guidePanel !== button.dataset.guideCategory; });
+    }));
+  }
+
   const gameInput = createGameInput({
     canvas,
     isGameActive: () => sim.state.phase === 'playing',

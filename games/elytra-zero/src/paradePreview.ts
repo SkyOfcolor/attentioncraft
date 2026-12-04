@@ -2,12 +2,12 @@ import { ROSTER } from './constants';
 import { launchDinosaur, type Dinosaur } from './parade';
 import type { ElytraSimulation } from './simulation';
 
-const options: readonly [Dinosaur | 'envelope', string][] = [
-  ['envelope', '红包助战'], ['raptor', '迅猛龙'], ['dragon', '五爪金龙'], ['rex', '霸王龙'], ['triceratops', '三角龙'],
+const options: readonly [Dinosaur | 'envelope' | 'combo', string][] = [
+  ['combo', '项目来了 × 红包'], ['envelope', '红包助战'], ['raptor', '迅猛龙'], ['dragon', '五爪金龙'], ['rex', '霸王龙'], ['triceratops', '三角龙'],
   ['pterosaur', '翼龙'], ['stegosaur', '剑龙'], ['mosasaur', '沧龙'], ['ankylosaur', '甲龙'],
 ];
 
-export function replayDinosaur(sim: ElytraSimulation, dinosaur: Dinosaur | 'envelope') {
+export function replayDinosaur(sim: ElytraSimulation, dinosaur: Dinosaur | 'envelope' | 'combo') {
   const state = sim.state;
   state.player.charIdx = ROSTER.findIndex(p => p.weapon === 'parade');
   sim.resetGame();
@@ -17,11 +17,20 @@ export function replayDinosaur(sim: ElytraSimulation, dinosaur: Dinosaur | 'enve
     state.enemies.push({ x, z, vx: 0, vz: 0, hp: 100, maxHp: 100, fireCd: Infinity,
       slowTimer: 0, weakenTimer: 0, resonanceCd: 0, age: 0, flash: 0, radius: 0.85, type: 'skeleton_tower', score: 0, color: '#ddd5cb' });
   }
+  if (dinosaur === 'rex') state.enemies[0].type = 'creeper';
   if (dinosaur === 'pterosaur') {
     for (const target of state.enemies) target.type = 'blaze';
   }
   if (dinosaur === 'triceratops') {
     for (const z of [1, 3, 5]) state.enemyBullets.push({ x: 0, z, vx: 0, vz: 1, mesh: 'enemyShot' });
+  }
+  if (dinosaur === 'combo') {
+    state.player.fireCd = 0;
+    for (const target of state.enemies) target.hp = target.maxHp = 10000;
+    state.player.envelopeTime = 10;
+    sim.triggerSkill();
+    for (const x of [-3, 0, 3]) state.enemyBullets.push({ x, z: -6, vx: 0, vz: 4, mesh: 'enemyShot' });
+    return;
   }
   if (dinosaur === 'envelope') {
     state.player.fireCd = 0;

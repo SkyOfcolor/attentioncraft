@@ -1,4 +1,4 @@
-import { forwardTarget, paradeImpact } from './parade';
+import { rollEnvelopeCall, launchDinosaur, launchRandomDinosaur, forwardTarget, paradeImpact, swordWave } from './parade';
 import {
   BEST_KEY,
   BIOMES,
@@ -10,6 +10,8 @@ import {
   Z_BOT,
   Z_TOP,
 } from './constants';
+import { portalRipple } from './dragonQueen';
+import { activeWind, clearWindShots, windSpeed } from './dragonBattle';
 import { spawnEnemy, updateEnemiesAndCollisions } from './enemies';
 import type { SimulationEvents, SimulationInput, SimulationState } from './types';
 import {
@@ -59,6 +61,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     bestScore: readBestScore(),
     wave: 1,
     waveKills: 0,
+    dragonEncounters: 0,
     waveQuota: 10,
     spawnTimer: 0,
     shake: 0,
@@ -79,7 +82,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       hp: 5,
       maxHp: 5,
       skills: 2,
-      breadCount: 0, envelopeTime: 0, assistUsed: false, burstCd: 0, speechTime: -10, speech: '',
+      rexBonus: 0, breadCount: 0, envelopeBonusStacks: 0, floatTime: 0, envelopeTime: 0, burstCd: 0, speechTime: -10, speech: '',
       fireCd: 0,
       laserTickCd: 0,
       invuln: 0,
@@ -131,6 +134,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
   function resetGame(): void {
     state.score = 0;
     state.wave = 1;
+    state.dragonEncounters = 0;
     state.waveKills = 0;
     state.waveQuota = 9;
     state.spawnTimer = 0.6;
@@ -142,7 +146,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.player.roll = 0;
     state.player.hp = 5;
     state.player.skills = 2;
-    Object.assign(state.player, { breadCount: 0, envelopeTime: 0, assistUsed: false, burstCd: 0, speechTime: -10, speech: '' });
+    Object.assign(state.player, { rexBonus: 0, breadCount: 0, envelopeBonusStacks: 0, floatTime: 0, envelopeTime: 0, burstCd: 0, speechTime: -10, speech: '' });
     state.player.fireCd = 0;
     state.player.laserTickCd = 0;
     state.player.invuln = 1.0;
@@ -199,6 +203,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
   }
 
   function cyclePilot(silent = false): void {
+    state.player.floatTime = 0;
     state.player.charIdx = (state.player.charIdx + 1) % ROSTER.length;
     state.player.dragonBeam = 0;
     state.player.catDomainTimer = 0;
@@ -211,8 +216,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     events.onHudDirty();
   }
 
-  function damagePlayer(): void {
-    state.player.hp--;
+  function damagePlayer(amount = 1): void {
+    state.player.hp = Math.max(0, state.player.hp - amount);
     state.player.invuln = 1.6;
     state.shake = 0.45;
     events.onSfx('hurt');
@@ -346,19 +351,24 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       }
     }
 
+    const activeBoss = state.enemies.find(
+      (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
+    );
+    const wind = activeWind(activeBoss?.dragon);
+    const driftX = (wind?.x ?? 0) * 5;
     const mx = input.moveX;
     const mz = input.moveZ;
     const speed = state.player.overdrive > 0 ? 19.5 : 15.5;
     if (mx !== 0 || mz !== 0) {
       const len = Math.hypot(mx, mz);
       const scale = len > 1 ? 1 / len : 1;
-      state.player.vx = mx * scale * speed;
-      state.player.vz = mz * scale * speed;
+      state.player.vx = mx * scale * speed * windSpeed(mx, wind?.x, wind?.down);
+      state.player.vz = mz * scale * speed * windSpeed(mz, wind?.z, wind?.down);
       state.player.x = Math.max(-X_LIM, Math.min(X_LIM, state.player.x + state.player.vx * dt));
       state.player.z = Math.max(Z_TOP, Math.min(Z_BOT, state.player.z + state.player.vz * dt));
     } else if (input.pointerActive) {
-      const dx = input.pointerX - state.player.x;
-      const dz = input.pointerZ - state.player.z;
+      const dx = (input.pointerX - state.player.x) * windSpeed(input.pointerX - state.player.x, wind?.x, wind?.down);
+      const dz = (input.pointerZ - state.player.z) * windSpeed(input.pointerZ - state.player.z, wind?.z, wind?.down);
       state.player.vx = dx * 12;
       state.player.vz = dz * 12;
       state.player.x = Math.max(
@@ -390,12 +400,10 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       );
     }
 
-    const activeBoss = state.enemies.find(
-      (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
-    );
     const prevBossHp = activeBoss ? activeBoss.hp : -1;
 
-    firePrimaryWeapon(state, events, dt);
+    if (wind?.down) clearWindShots(state);
+    else firePrimaryWeapon(state, events, dt);
 
     for (let i = state.whales.length - 1; i >= 0; i--) {
       const wh = state.whales[i];
@@ -502,7 +510,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
 
     for (let i = state.energyOrbs.length - 1; i >= 0; i--) {
       const orb = state.energyOrbs[i];
-      orb.z += orb.vz * dt;
+      orb.x += driftX * dt;
+      orb.z += orb.vz * windSpeed(orb.vz, wind?.z) * dt;
       for (let j = state.enemyBullets.length - 1; j >= 0; j--) {
         const eb = state.enemyBullets[j];
         if (Math.hypot(eb.x - orb.x, eb.z - orb.z) < orb.radius + 0.6) {
@@ -600,14 +609,20 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     if (state.player.envelopeTime > 0) {
       state.player.burstCd -= dt;
       if (state.player.burstCd <= 0) {
-        state.player.burstCd += 0.65;
+        state.player.burstCd += state.player.floatTime > 0 ? 1.3 : 0.65;
         for (const vx of [-8, 0, 8]) {
+          if (state.player.floatTime > 0) {
+            launchRandomDinosaur(state, state.player.x, state.player.z - 1, (vx / 8) * Math.PI / 7.2);
+            continue;
+          }
           state.bullets.push({ x: state.player.x, z: state.player.z - 1, vx, vz: -30,
             dmg: 2.8, mesh: 'goldCoin' });
         }
       }
       state.player.envelopeTime = Math.max(0, state.player.envelopeTime - dt);
     }
+    state.player.floatTime = Math.max(0, state.player.floatTime - dt);
+    if (wind?.down) clearWindShots(state);
     const hasBoss = state.enemies.some(
       (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
     );
@@ -626,17 +641,76 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
           state.shockwaves.push({ x: b.x, z: b.z, r: 0, maxR: 4.6, life: 0.55, tint: [0.18, 0.68, 1] });
         }
         if (b.ttl <= 0) {
+          if (b.paradeLaunch) launchDinosaur(state, b.x, b.z, b.paradeLaunch, b.heading, 1.25);
           state.bullets.splice(i, 1);
           continue;
+        }
+      }
+      if (b.attached) {
+        const e = b.attached;
+        if (e.hp <= 0 || !state.enemies.includes(e)) { state.bullets.splice(i, 1); continue; }
+        b.x = e.x;
+        b.z = e.z;
+        if (b.mesh === 'goldClaw') {
+          b.pulseCd = (b.pulseCd ?? 1) - dt;
+          if (b.pulseCd <= 0) {
+            b.pulseCd += 1;
+            applyEnemyDamage(e, 0.8, 0.10);
+          }
+        }
+      }
+      if (b.strikes !== undefined) {
+        b.pulseCd = (b.pulseCd ?? 0) - dt;
+        if (b.mesh === 'ankylosaur' && b.pulseCd <= 0) {
+          for (const e of state.enemies) {
+            if (Math.hypot(e.x - b.x, e.z - b.z) <= 7 + e.radius) applyEnemyDamage(e, b.dmg);
+          }
+          state.shockwaves.push({ x:b.x, z:b.z, r:0, maxR:7, life:0.55, tint:[1,0.7,0.3] });
+          b.strikes--; b.pulseCd = 0.55;
+        } else if (b.mesh === 'raptor') {
+          let target = b.chainTarget;
+          if (!target || target.hp <= 0 || !state.enemies.includes(target) || Math.hypot(target.x-b.x,target.z-b.z)>4) {
+            target = undefined;
+            let range = 4;
+            for (const e of state.enemies) {
+              const dist = Math.hypot(e.x-b.x,e.z-b.z);
+              if (e.hp > 0 && e.carriedTime === undefined && dist < range) { target=e; range=dist; }
+            }
+            b.chainTarget = target;
+          }
+          if (target) {
+            const dx=target.x-b.x, dz=target.z-b.z, dist=Math.hypot(dx,dz);
+            const speed=Math.min(22 * (b.flightBoost ?? 1), dist/dt);
+            b.vx=dx/(dist||1)*speed; b.vz=dz/(dist||1)*speed;
+            if (dist < target.radius+0.6 && b.pulseCd <= 0) {
+              applyEnemyDamage(target,b.dmg); paradeImpact(state,b,target);
+              b.strikes--; b.pulseCd=0.16;
+            }
+          } else if (b.strikes < 5 || !state.enemies.some(e => e.hp > 0 && e.z <= b.z)) b.strikes=0;
+        }
+        if (b.strikes <= 0) { state.bullets.splice(i,1); continue; }
+      }
+      if (b.leapTime !== undefined) {
+        b.leapTime -= dt;
+        const target = b.chainTarget;
+        if (target && b.leapTime > 0) {
+          b.vx=(target.x-b.x)/Math.max(dt,b.leapTime);
+          b.vz=(target.z-b.z)/Math.max(dt,b.leapTime);
+          for (const e of state.enemies) {
+            if (!b.paradeHits?.has(e) && Math.hypot(e.x-b.x,e.z-b.z)<e.radius+1) {
+              applyEnemyDamage(e,b.dmg*0.6); b.paradeHits?.add(e);
+            }
+          }
+        } else {
+          for (const e of state.enemies) if (Math.hypot(e.x-b.x,e.z-b.z)<e.radius+4.6) applyEnemyDamage(e,b.dmg);
+          state.shockwaves.push({x:b.x,z:b.z,r:0,maxR:4.6,life:0.55,tint:[0.3,0.85,1]});
+          b.leapTime=undefined; b.vx=0; b.vz=0;
         }
       }
       if (b.spineDelay !== undefined) {
         b.spineDelay -= dt;
         if (b.spineDelay <= 0) {
-          for (const vx of [-5.3, 5.3]) {
-            state.bullets.push({ x: b.x, z: b.z, vx, vz: -16, mesh: 'spine',
-              dmg: b.dmg * 0.75, volley: b.volley });
-          }
+          swordWave(state, b);
           b.spineDelay = undefined;
         }
       }
@@ -654,7 +728,12 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
             paradeImpact(state, b, target);
             events.onSfx('hit');
           }
-          b.vz = -2.2;
+          let count = 0;
+          for (const e of state.enemies) {
+            if (e !== target && e.hp > 0 && Math.abs(e.x)<=X_LIM && e.z>=Z_TOP && e.z<=Z_BOT && Math.random()<1/++count) b.chainTarget=e;
+          }
+          b.leapTime=0.65;
+          b.paradeHits=new Set();
           state.shockwaves.push({ x: b.x, z: b.z, r: 0.2, maxR: 3.4, life: 0.55, tint: [0.4, 0.96, 1] });
           b.breachDelay = undefined;
           b.breachTarget = undefined;
@@ -673,8 +752,9 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
         const dx = target ? target.x - b.x : 0;
         const dz = target ? Math.min(-0.1, target.z - b.z) : -1;
         const length = Math.hypot(dx, dz);
-        b.vx += (17 * dx / length - b.vx) * Math.min(1, dt * 8);
-        b.vz += (17 * dz / length - b.vz) * Math.min(1, dt * 8);
+        const speed = 17 * (b.flightBoost ?? 1);
+        b.vx += (speed * dx / length - b.vx) * Math.min(1, dt * 8);
+        b.vz += (speed * dz / length - b.vz) * Math.min(1, dt * 8);
       } else if (b.homing && state.enemies.length > 0) {
         let best = state.enemies[0];
         let bestD = Infinity;
@@ -717,8 +797,9 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
         const prevAge = b.waveAge ?? 0;
         const nextAge = prevAge + dt;
         b.waveAge = nextAge;
+        b.waveOriginX += driftX * dt;
         b.x = b.waveOriginX + b.waveSign * b.waveAmp * Math.sin(b.waveFreq * nextAge);
-        b.z += b.vz * dt;
+        b.z += b.vz * windSpeed(b.vz, wind?.z) * dt;
         b.vx = b.waveSign * b.waveAmp * b.waveFreq * Math.cos(b.waveFreq * nextAge);
         if (state.player.catDomainTimer > 0 && b.waveSign === 1) {
           const prevNode = Math.floor((b.waveFreq * prevAge) / Math.PI);
@@ -736,8 +817,9 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
           }
         }
       } else {
-        b.x += b.vx * dt;
-        b.z += b.vz * dt;
+        const airborne = !b.attached && (b.vx !== 0 || b.vz !== 0);
+        b.x += (b.vx + (airborne ? driftX : 0)) * dt;
+        b.z += b.vz * windSpeed(b.vz, wind?.z) * dt;
       }
       if (b.sliceEnemyBullets) {
         for (let j = state.enemyBullets.length - 1; j >= 0; j--) {
@@ -793,6 +875,28 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
         Math.hypot(eb.x - state.player.x, eb.z - state.player.z) < 8.5
           ? dt * 0.3
           : dt;
+      if (eb.riftAge !== undefined) {
+        const previous = eb.riftAge;
+        eb.riftAge += ebDt;
+        if (previous < .5 && eb.riftAge >= .5) {
+          portalRipple(state,eb.x,eb.z);
+          const lateral = eb.x >= 0 ? -1 : 1;
+          eb.x += lateral*2.4;
+          portalRipple(state,eb.x,eb.z);
+          spawnParticles(state,eb.x,.25,eb.z,'#bf72ff',6,4);
+        }
+        if (eb.riftAge >= 1.05) {
+          spawnParticles(state,eb.x,.3,eb.z,'#f0abff',12,7);
+          portalRipple(state,eb.x,eb.z);
+          events.onSfx('explode');
+          for (let k=0;k<6;k++) {
+            const angle=k*Math.PI/3;
+            state.enemyBullets.push({x:eb.x,z:eb.z,vx:Math.sin(angle)*9,vz:Math.cos(angle)*9,mesh:'shulkerOrb'});
+          }
+          state.enemyBullets.splice(i,1);
+          continue;
+        }
+      }
       if (eb.homing && eb.homeTime !== undefined && eb.homeTime > 0) {
         eb.homeTime -= ebDt;
         const dx = state.player.x - eb.x;
@@ -801,8 +905,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
         eb.vx += ((dx / l) * 6.5 - eb.vx) * Math.min(1, ebDt * 1.8);
         eb.vz += ((dz / l) * 6.5 - eb.vz) * Math.min(1, ebDt * 1.8);
       }
-      eb.x += eb.vx * ebDt;
-      eb.z += eb.vz * ebDt;
+      eb.x += (eb.vx + driftX) * ebDt;
+      eb.z += eb.vz * windSpeed(eb.vz, wind?.z) * ebDt;
       if (
         Math.hypot(eb.x - state.player.x, eb.z - state.player.z) < 0.72 &&
         state.player.invuln <= 0
@@ -815,6 +919,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     }
 
     updateEnemiesAndCollisions(state, events, dt, damagePlayer);
+    if (activeWind(activeBoss?.dragon)?.down) clearWindShots(state);
 
     if (activeBoss && activeBoss.hp !== prevBossHp) {
       events.onHudDirty();
@@ -839,7 +944,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
             events.onSfx('pickup');
             events.onToast(`✦ 不死图腾 · ${target.label} 超频 + 技能充能！`);
           } else {
-            state.player.charIdx = targetIdx;
+            state.player.floatTime = 0;
+    state.player.charIdx = targetIdx;
             state.player.dragonBeam = 0;
             state.player.catDomainTimer = 0;
             state.player.gptOrbCharge = 0;
@@ -852,10 +958,10 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
           const kind = Math.random() < 0.5 ? 'heart' : 'skill';
           state.pickups.push({ ...p, kind, age: 0 });
           if (state.player.envelopeTime <= 0) {
-            state.player.assistUsed = false;
             state.player.burstCd = 0;
           }
           state.player.envelopeTime = 10;
+          if (ROSTER[state.player.charIdx]?.weapon === 'parade') rollEnvelopeCall(state, events);
           events.onSfx('pickup');
         } else if (p.kind === 'skill') {
           events.onSfx('pickup');
