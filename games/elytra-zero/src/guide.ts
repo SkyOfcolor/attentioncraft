@@ -3,17 +3,19 @@ import { ROSTER } from './roster';
 import type { ElytraSimulation } from './simulation';
 import type { BiomeId, BossType } from './types';
 
-const mapImages: Partial<Record<BiomeId, string>> = {
+const mapImages: Record<BiomeId, string> = {
   overworld_day: 'overworld',
   nether: 'nether',
+  overworld_night: 'night',
   end: 'end',
+  shattered: 'shattered',
 };
 
-const bossCards: Record<BossType, { image?: string; attacks: string }> = {
-  boss_flagship: { attacks: '弩炮齐射、空投 TNT、图腾复活、尖牙光栅' },
-  boss_wither: { attacks: '三首齐射、护甲前压、横向冲撞' },
-  boss_lich: { attacks: '影分身、反制法球、破盾后近战追击' },
-  boss_dragon: { image: 'mothership', attacks: '扇形龙息、龙息滞留区、水晶塔治疗' },
+const bossCards: Record<BossType, { image: string; attacks: string }> = {
+  boss_flagship: { image: 'flagship', attacks: '弩炮齐射、空投 TNT、图腾复活、尖牙光栅' },
+  boss_wither: { image: 'wither', attacks: '三首齐射、护甲前压、横向冲撞' },
+  boss_lich: { image: 'lich', attacks: '影分身、反制法球、破盾后近战追击' },
+  boss_dragon: { image: 'mothership', attacks: '扇形龙息、水晶塔治疗。第二次遭遇起进入紫焰形态，新增火球、翼击、轰炸和五龙吐息。' },
   boss_claude: { image: 'claude', attacks: '旋转星弹、强化星弹、双重光束' },
 };
 
@@ -84,6 +86,9 @@ export function mountFlightGuide(sim: ElytraSimulation, root: ParentNode = docum
         for (const [index, biome] of BIOMES.entries()) {
           const { image, attacks } = bossCards[biome.bossType];
           addCard(panel, BOSS_NAMES[biome.bossType], `首轮第 ${(index + 1) * 3} 波 · ${attacks}`, image);
+          if (biome.bossType === 'boss_dragon') {
+            addCard(panel, '末影龙母', '第三次遭遇母舰时，从龙蛋破壳登场。两条血，使用预警冲刺、折返、换位和六向裂隙爆弹。', 'dragon-queen');
+          }
         }
         break;
     }

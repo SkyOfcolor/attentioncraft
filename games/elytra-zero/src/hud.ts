@@ -68,7 +68,11 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
         if (bossNameEl && isBoss(boss.type)) {
           const detail = boss.shields > 0 ? ` · 护盾 ${boss.shields}` :
             (boss.type === 'boss_flagship' || boss.type === 'boss_wither') && boss.stage === 2 ? ' · 第二阶段' : '';
-          bossNameEl.textContent = `${BOSS_NAMES[boss.type]} · W${state.wave}${detail}`;
+          const queen = boss.queen;
+          const name = queen
+            ? queen.move === 'cocoon' || queen.move === 'egg' ? '末影龙蛋' : `末影龙母 · 第 ${queen.bar} / 2 条血`
+            : boss.dragon ? `${BOSS_NAMES[boss.type]} · 紫焰形态` : BOSS_NAMES[boss.type];
+          bossNameEl.textContent = `${name} · W${state.wave}${detail}`;
         }
       } else {
         bossBarEl.hidden = true;

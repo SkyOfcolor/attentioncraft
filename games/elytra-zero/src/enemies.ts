@@ -1,3 +1,5 @@
+import { createDragonBattle, updateDragon } from './dragonBattle';
+import { queenTransition, updateQueen } from './dragonQueen';
 import { paradeImpact, specialDamage } from './parade';
 import { BOSS_NAMES, getBiomeForWave, getLoop, isBoss, X_LIM } from './constants';
 import { pickRandomPilotIndex } from './roster';
@@ -77,8 +79,12 @@ export function spawnFormation(state: SimulationState, events: SimulationEvents)
   const biome = getBiomeForWave(state.wave);
   const i = state.formationsSpawned++;
   if (state.wave % 3 === 0) {
-    addEnemy(state, biome.bossType, 0, -17.5);
-    events.onToast(`⚠ BOSS 降临 · ${BOSS_NAMES[biome.bossType]}`);
+    const boss = addEnemy(state, biome.bossType, 0, -17.5);
+    if (boss.type === 'boss_dragon' && ++state.dragonEncounters >= 2) {
+      boss.dragon = createDragonBattle(state.dragonEncounters);
+    }
+    const form = boss.dragon ? ' · 紫焰形态' : '';
+    events.onToast(`⚠ BOSS 降临 · ${BOSS_NAMES[biome.bossType]}${form}`);
     events.onHudDirty();
     return;
   }
@@ -323,7 +329,9 @@ function updateRegular(state: SimulationState, e: Enemy, moveDt: number, events:
   }
 }
 
-function updateBoss(state: SimulationState, e: Enemy, dt: number): void {
+function updateBoss(
+  state: SimulationState, e: Enemy, dt: number, events: SimulationEvents, onDamagePlayer: (amount?: number) => void,
+): void {
   const loop = Math.min(5, getLoop(state.wave));
   if (e.age < 2.2) {
     e.z = Math.min(-8, e.z + e.vz * dt);
@@ -426,12 +434,14 @@ function updateBoss(state: SimulationState, e: Enemy, dt: number): void {
         towers++;
         if (tower.z > -12 && e.hp > 0) e.hp = Math.min(e.maxHp, e.hp + 3.1 * dt);
       }
-      if (towers < 2 && e.specialCd <= 0) {
+      if (towers < 2 && e.specialCd <= 0 && e.dragon?.move !== 'dive') {
         const side = Math.sign(x) || 1;
-        addEnemy(state, 'end_crystal_tower', -side * (5.6 + towers * 2.7), -14, true);
+        addEnemy(state, 'end_crystal_tower', -side * (5.6 + towers * 2.7), -14, true, e);
         e.specialCd = 6.3;
       }
-      if (e.fireCd <= 0) {
+      if (e.dragon) {
+        updateDragon(state, e, e.dragon, events, dt, onDamagePlayer);
+      } else if (e.fireCd <= 0) {
         fan(state, x, z + 1.8, angle, armored ? 10 + loop * 2 : 7, 0.18, 10.8, 'plasmaShot');
         const bx = state.player.x;
         const bz = state.player.z;
@@ -498,7 +508,7 @@ function handleDeath(state: SimulationState, events: SimulationEvents, e: Enemy,
     case 'end_crystal_tower':
       burst(state, e.x, e.z, 5.8, '#ed8cff', [0.92, 0.42, 1], 12, true, e);
       for (const dragon of state.enemies) {
-        if (dragon.type === 'boss_dragon' && dragon.hp > 0) {
+        if (dragon.type === 'boss_dragon' && !dragon.queen && dragon.hp > 0) {
           dragon.stun = Math.max(dragon.stun, 1.15);
           applyEnemyDamage(dragon, 13);
           dragon.flash = 0.28;
@@ -511,7 +521,7 @@ function handleDeath(state: SimulationState, events: SimulationEvents, e: Enemy,
   }
   if (e.type === 'boss_wither') {
     state.pickups.push({ x: e.x, z: e.z, kind: 'nether_star', age: 0, startIdx: 0 });
-  } else if (boss || (!e.owner && e.type !== 'tnt' && Math.random() < (e.ground ? 0.49 : 0.21))) {
+  } else if (boss || ((!e.owner || e.type === 'end_crystal_tower') && e.type !== 'tnt' && Math.random() < (e.ground ? 0.49 : 0.21))) {
     const roll = Math.random();
     state.pickups.push({
       x: e.x, z: e.z, age: 0, startIdx: pickRandomPilotIndex(),
@@ -582,20 +592,30 @@ function hitEnemies(state: SimulationState, events: SimulationEvents, e: Enemy):
 }
 
 export function updateEnemiesAndCollisions(
-  state: SimulationState, events: SimulationEvents, dt: number, onDamagePlayer: () => void,
+  state: SimulationState, events: SimulationEvents, dt: number, onDamagePlayer: (amount?: number) => void,
 ): boolean {
   let bossDefeated = false;
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
     const boss = isBoss(e.type);
+    if (e.type === 'end_crystal_tower' && e.owner?.queen) {
+      state.enemies.splice(i, 1);
+      continue;
+    }
     if (e.carriedTime !== undefined) {
       e.carriedTime += dt;
       e.z -= 8 * dt;
       if (e.carriedTime < 0.65 && e.hp > 0) continue;
       e.hp = 0;
     }
-    if (e.goldTime && (e.goldTime -= dt) <= 0) e.goldMarks = 0;
-    if (e.swordTime && (e.swordTime -= dt) <= 0) e.swordStacks = 0;
+    if (e.goldTime && e.goldTime > 0) {
+      e.goldTime = Math.max(0, e.goldTime - dt);
+      if (e.goldTime === 0) e.goldMarks = 0;
+    }
+    if (e.swordTime && e.swordTime > 0) {
+      e.swordTime = Math.max(0, e.swordTime - dt);
+      if (e.swordTime === 0) e.swordStacks = 0;
+    }
     e.slowTimer = Math.max(0, e.slowTimer - dt);
     e.weakenTimer = Math.max(0, e.weakenTimer - dt);
     e.resonanceCd = Math.max(0, e.resonanceCd - dt);
@@ -624,15 +644,21 @@ export function updateEnemiesAndCollisions(
     }
 
     if (e.hp <= 0) {
+      if ((e.dragon || e.queen) && queenTransition(e, state, events)) continue;
       handleDeath(state, events, e, boss);
       state.enemies.splice(i, 1);
       bossDefeated ||= boss;
       continue;
     }
 
-    if (boss) {
+    if (e.queen) {
+      if (e.queen.move !== 'egg' && e.queen.move !== 'cocoon' && e.queen.move !== 'hatch') {
+        dropBossSupply(state, e);
+      }
+      updateQueen(e, e.queen, state, moveDt);
+    } else if (boss) {
       dropBossSupply(state, e);
-      updateBoss(state, e, moveDt);
+      updateBoss(state, e, moveDt, events, onDamagePlayer);
     } else if (e.stun <= 0) {
       updateRegular(state, e, moveDt, events);
     }
@@ -642,6 +668,7 @@ export function updateEnemiesAndCollisions(
     }
 
     if (!e.ground && e.type !== 'tnt' && e.type !== 'creeper' &&
+      (!e.queen || e.queen.move === 'rush') && e.dragon?.move !== 'dive' &&
       Math.hypot(e.x - state.player.x, e.z - state.player.z) < e.radius + 0.65 &&
       state.player.invuln <= 0) {
       onDamagePlayer();

@@ -398,8 +398,7 @@ export function updateParadeProjectile(state: SimulationState, events: Simulatio
     }
     b.breachDelay -= dt;
     if (b.breachDelay <= 0) {
-      if (target && target.hp > 0 && state.enemies.includes(target)) {
-        applyEnemyDamage(target, b.dmg);
+      if (target && target.hp > 0 && state.enemies.includes(target) && applyEnemyDamage(target, b.dmg) > 0) {
         target.flash = 0.15;
         paradeImpact(state, b, target);
         events.onSfx('hit');

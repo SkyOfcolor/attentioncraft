@@ -225,6 +225,7 @@ export interface Bullet {
 }
 
 export interface EnemyBullet {
+  riftAge?: number;
   x: number;
   z: number;
   vx: number;
@@ -237,6 +238,8 @@ export interface EnemyBullet {
 }
 
 export interface Enemy {
+  dragon?: import('./dragonBattle').DragonBattle;
+  queen?: import('./dragonQueen').DragonQueen;
   goldMarks?: number;
   goldTime?: number;
   swordStacks?: number;
@@ -397,6 +400,7 @@ export interface SimulationState {
   score: number;
   bestScore: number;
   wave: number;
+  dragonEncounters: number;
   formationsSpawned: number;
   spawnTimer: number;
   shake: number;

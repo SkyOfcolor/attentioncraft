@@ -1,3 +1,4 @@
+import { activeWind, windSpeed } from './dragonBattle';
 import { collectEnvelope, createParadeState, DAVID_ID, expireParadeProjectile, updateParadeProjectile } from './parade';
 import {
   inAirflow,
@@ -44,12 +45,17 @@ function readBestScore(): number {
   return 0;
 }
 
+function isPurpleDragon(enemy: Enemy): boolean {
+  return enemy.dragon !== undefined;
+}
+
 export function createElytraSimulation(events: SimulationEvents): ElytraSimulation {
   const state: SimulationState = {
     phase: 'title',
     score: 0,
     bestScore: readBestScore(),
     wave: 1,
+    dragonEncounters: 0,
     formationsSpawned: 0,
     spawnTimer: 0,
     shake: 0,
@@ -124,6 +130,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
   function resetGame(): void {
     state.score = 0;
     state.wave = 1;
+    state.dragonEncounters = 0;
     state.formationsSpawned = 0;
     state.spawnTimer = 0.6;
     state.shake = 0;
@@ -201,8 +208,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     events.onHudDirty();
   }
 
-  function damagePlayer(): void {
-    state.player.hp--;
+  function damagePlayer(amount = 1): void {
+    state.player.hp = Math.max(0, state.player.hp - amount);
     state.player.invuln = 1.6;
     state.shake = 0.45;
     events.onSfx('hurt');
@@ -555,7 +562,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     if (bossDefeated && state.phase === 'playing') {
       beginPortal();
     } else {
-      updateHostileProjectiles(state, dt, damagePlayer);
+      updateHostileProjectiles(state, dt, damagePlayer, events, activeWind(activeBoss?.dragon));
       updateBattleHazards(state, dt, damagePlayer);
       if (!bossWave && state.formationsSpawned >= formationCount && state.enemies.length === 0 &&
         state.phase === 'playing') {
@@ -620,6 +627,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       state.player.dragonBeam = Math.max(0, state.player.dragonBeam - dt);
     }
 
+    const dragon = state.enemies.find(isPurpleDragon)?.dragon;
+    const wind = activeWind(dragon);
     const mx = input.moveX;
     const mz = input.moveZ;
     const movingForward = mx !== 0 || mz !== 0 ? mz < 0 : input.pointerActive && input.pointerZ < state.player.z;
@@ -629,22 +638,24 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     if (mx !== 0 || mz !== 0) {
       const len = Math.hypot(mx, mz);
       const scale = len > 1 ? 1 / len : 1;
-      state.player.vx = mx * scale * speed;
-      state.player.vz = mz * scale * speed;
+      state.player.vx = mx * scale * speed * windSpeed(mx, wind?.x, wind?.down);
+      state.player.vz = mz * scale * speed * windSpeed(mz, wind?.z, wind?.down);
       state.player.x = Math.max(-X_LIM, Math.min(X_LIM, state.player.x + state.player.vx * dt));
       state.player.z = Math.max(Z_TOP, Math.min(Z_BOT, state.player.z + state.player.vz * dt));
     } else if (input.pointerActive) {
-      const dx = input.pointerX - state.player.x;
-      const dz = input.pointerZ - state.player.z;
+      const targetDx = input.pointerX - state.player.x;
+      const targetDz = input.pointerZ - state.player.z;
+      const dx = targetDx * windSpeed(targetDx, wind?.x, wind?.down);
+      const dz = targetDz * windSpeed(targetDz, wind?.z, wind?.down);
       state.player.vx = dx * 12;
       state.player.vz = dz * 12;
       state.player.x = Math.max(
         -X_LIM,
-        Math.min(X_LIM, state.player.x + dx * Math.min(1, dt * 14 * moveBoost)),
+        Math.min(X_LIM, state.player.x + targetDx * Math.min(1, dt * 14 * moveBoost * windSpeed(targetDx, wind?.x, wind?.down))),
       );
       state.player.z = Math.max(
         Z_TOP,
-        Math.min(Z_BOT, state.player.z + dz * Math.min(1, dt * 14 * moveBoost)),
+        Math.min(Z_BOT, state.player.z + targetDz * Math.min(1, dt * 14 * moveBoost * windSpeed(targetDz, wind?.z, wind?.down))),
       );
     } else {
       state.player.vx *= 0.8;

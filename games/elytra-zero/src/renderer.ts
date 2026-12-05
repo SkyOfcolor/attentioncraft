@@ -1,3 +1,5 @@
+import { createDragonEffects } from './dragonEffects';
+import { createQueenEffects } from './queenEffects';
 import { DAVID_ID } from './parade';
 import * as THREE from 'three';
 import { prefersReducedMotion, type VoxelStage } from '@shared/engine/stage';
@@ -202,6 +204,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   const flyerGeoms = createFlyerGeometries();
   const projGeoms = createProjectileGeometries();
   const mobGeoms = createMobGeometries();
+  const dragonEffects = createDragonEffects(scene, mobGeoms);
+  const queenEffects = createQueenEffects(scene, mobGeoms);
   const rotationMobs = createRotationMobGeometries();
   const groundWeapons = {
     illager_tower: rotationMobs.illagerTowerCrossbow,
@@ -525,6 +529,20 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   const paradeFloat = new THREE.Mesh(projGeoms.flowerFloat, bulletMat);
   paradeFloat.scale.set(2.8, 2, 2.8);
   scene.add(paradeFloat);
+  const overlayThreatMat = trackMat({ transparent: true, depthWrite: false });
+  overlayThreatMat.depthTest = false;
+  const paradeDragonMat = trackMat();
+  const paradeDragonTime = { value: 0 };
+  const paradeDragonMotion = { value: 1 };
+  paradeDragonMat.uniforms.uDragonTime = paradeDragonTime;
+  paradeDragonMat.uniforms.uDragonMotion = paradeDragonMotion;
+  paradeDragonMat.vertexShader = 'uniform float uDragonTime;\nuniform float uDragonMotion;\n' + paradeDragonMat.vertexShader.replace(
+    'vec4 localPos = vec4(position, 1.0);',
+    `vec4 localPos = vec4(position, 1.0);
+     float tailWeight = smoothstep(-1.0, 1.7, position.z) * uDragonMotion;
+     localPos.x += tailWeight * 0.33 * sin(position.z * 2.4 - uDragonTime);
+     localPos.y += tailWeight * 0.16 * cos(position.z * 2.4 - uDragonTime);`,
+  );
 
   const playerBulletInsts: Record<PlayerBulletMeshId, THREE.InstancedMesh> = {
     arrowGold: new THREE.InstancedMesh(projGeoms.arrowGold, bulletMat, MAX_BULLETS_PER_TYPE),
@@ -542,7 +560,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     rex: new THREE.InstancedMesh(projGeoms.rex, bulletMat, MAX_BULLETS_PER_TYPE),
     pterosaur: new THREE.InstancedMesh(projGeoms.pterosaur, bulletMat, MAX_BULLETS_PER_TYPE),
     mosasaur: new THREE.InstancedMesh(projGeoms.mosasaur, bulletMat, MAX_BULLETS_PER_TYPE),
-    dragon: new THREE.InstancedMesh(projGeoms.dragon, bulletMat, MAX_BULLETS_PER_TYPE),
+    dragon: new THREE.InstancedMesh(projGeoms.dragon, paradeDragonMat, MAX_BULLETS_PER_TYPE),
     ankylosaur: new THREE.InstancedMesh(projGeoms.ankylosaur, bulletMat, MAX_BULLETS_PER_TYPE),
     raptor: new THREE.InstancedMesh(projGeoms.raptor, bulletMat, MAX_BULLETS_PER_TYPE),
     spine: new THREE.InstancedMesh(projGeoms.spine, bulletMat, MAX_BULLETS_PER_TYPE),
@@ -935,6 +953,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     }
 
     // 6. Enemies & Bosses
+    let purpleDragon: SimulationState['enemies'][number] | undefined;
+    let dragonQueen: SimulationState['enemies'][number] | undefined;
     const enemyCount = Math.min(enemyPool.length, state.enemies.length);
     for (let i = 0; i < enemyPool.length; i++) {
       const slot = enemyPool[i];
@@ -944,6 +964,12 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       }
 
       const e = state.enemies[i];
+      if (e.dragon) purpleDragon = e;
+      if (e.queen) dragonQueen = e;
+      if (e.queen || e.dragon?.move === 'dive') {
+        slot.root.visible = false;
+        continue;
+      }
       const fuse = (e.type === 'tnt' || e.type === 'creeper') && e.fireCd < 0.78;
       const fl = e.flash > 0 ? 0.85 : fuse ? (reduceMotion ? 0.5 : 0.45 + Math.sin(e.age * 27) * 0.31) : 0;
       slot.mat.uniforms.uFlash.value = fl;
@@ -1154,6 +1180,9 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       }
     }
 
+    dragonEffects.update(purpleDragon, time, reduceMotion);
+    queenEffects.update(dragonQueen, time, reduceMotion);
+
     paradeFloat.visible = player.parade.floatTime > 0 && state.phase === 'playing';
     if (paradeFloat.visible) {
       const entrance = reduceMotion ? 0 : Math.max(0, (player.parade.floatTime - 5.4) / 0.6);
@@ -1161,6 +1190,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     }
 
     // 7. Player Projectiles (InstancedMesh batches)
+    paradeDragonTime.value = time * 4;
+    paradeDragonMotion.value = reduceMotion ? 0 : 1;
     for (let i = 0; i < PLAYER_BULLET_IDS.length; i++) {
       playerBulletCounts[PLAYER_BULLET_IDS[i]] = 0;
     }
@@ -1237,6 +1268,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     for (let i = 0; i < ENEMY_BULLET_IDS.length; i++) {
       const id = ENEMY_BULLET_IDS[i];
       const inst = enemyBulletInsts[id];
+      inst.material = paradeFloat.visible ? overlayThreatMat : bulletMat;
+      inst.renderOrder = paradeFloat.visible ? 100 : 0;
       const count = enemyBulletCounts[id];
       inst.count = count;
       inst.visible = count > 0;
@@ -1369,6 +1402,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     disposeGeometries(mobGeoms);
     disposeGeometries(rotationMobs);
     battleEffects.dispose();
+    dragonEffects.dispose();
+    queenEffects.dispose();
     disposeGeometries(sceneryGeoms);
     shatteredScenery.dispose();
     catDomainDiscGeom.dispose();
