@@ -1,4 +1,5 @@
-import { BOSS_NAMES, getBiomeForWave, isBoss, ROSTER } from './constants';
+import { BOSS_NAMES, getBiomeForWave, isBoss } from './constants';
+import { getPilot } from './roster';
 import type { SimulationState } from './types';
 
 export interface FlightHudElements {
@@ -43,7 +44,7 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
   let toastTimer = 0;
 
   function sync(state: SimulationState): void {
-    const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
+    const ch = getPilot(state.player.charIdx);
     const bm = getBiomeForWave(state.wave);
 
     if (scoreEl) scoreEl.textContent = String(state.score).padStart(6, '0');
@@ -55,7 +56,8 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
         '♡'.repeat(Math.max(0, state.player.maxHp - state.player.hp));
     }
     if (charEl) charEl.textContent = ch.label;
-    if (skillLabelEl) skillLabelEl.textContent = `${ch.skillName} ×${state.player.skills}`;
+    if (skillBtn) skillBtn.disabled = !ch.skill;
+    if (skillLabelEl) skillLabelEl.textContent = ch.skill ? `${ch.skill.name} ×${state.player.skills}` : '无符卡';
 
     const boss = state.enemies.find((e) => isBoss(e.type));
     if (bossBarEl && bossFillEl) {
@@ -66,7 +68,11 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
         if (bossNameEl && isBoss(boss.type)) {
           const detail = boss.shields > 0 ? ` · 护盾 ${boss.shields}` :
             (boss.type === 'boss_flagship' || boss.type === 'boss_wither') && boss.stage === 2 ? ' · 第二阶段' : '';
-          bossNameEl.textContent = `${BOSS_NAMES[boss.type]} · W${state.wave}${detail}`;
+          const queen = boss.queen;
+          const name = queen
+            ? queen.move === 'cocoon' || queen.move === 'egg' ? '末影龙蛋' : `末影龙母 · 第 ${queen.bar} / 2 条血`
+            : boss.dragon ? `${BOSS_NAMES[boss.type]} · 紫焰形态` : BOSS_NAMES[boss.type];
+          bossNameEl.textContent = `${name} · W${state.wave}${detail}`;
         }
       } else {
         bossBarEl.hidden = true;

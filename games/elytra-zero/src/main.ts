@@ -3,6 +3,7 @@ import { createGameInput } from '@shared/engine/input';
 import { startGameLoop } from '@shared/engine/loop';
 import { createVoxelStage } from '@shared/engine/stage';
 import { X_LIM, Z_BOT, Z_TOP } from './constants';
+import { mountFlightGuide } from './guide';
 import { createFlightHud } from './hud';
 import { createElytraRenderer } from './renderer';
 import { playSfx } from './sfx';
@@ -44,6 +45,7 @@ if (canvas) {
     onHideOverlay: () => hud.hideOverlay(),
   });
   simRef = sim;
+  mountFlightGuide(sim);
 
   const inputState: SimulationInput = {
     moveX: 0,

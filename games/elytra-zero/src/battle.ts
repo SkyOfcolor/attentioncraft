@@ -1,3 +1,5 @@
+import { activeWind, windSpeed } from './dragonBattle';
+import { portalRipple } from './dragonQueen';
 import { X_LIM } from './constants';
 import { explodeSkull } from './enemies';
 import type { Enemy, SimulationEvents, SimulationState } from './types';
@@ -13,7 +15,7 @@ export function reflectProjectiles(state: SimulationState, events: SimulationEve
     let hit = laser && hostile.z < state.player.z - 0.3 && Math.abs(hostile.x - state.player.x) < radius + 0.75;
     for (let j = state.bullets.length - 1; !hit && j >= 0; j--) {
       const b = state.bullets[j];
-      if (b.reflected) continue;
+      if (b.reflected || b.visualOnly) continue;
       const dx = b.x - hostile.x;
       const dz = b.z - hostile.z;
       const speedSq = b.vx * b.vx + b.vz * b.vz;
@@ -71,11 +73,37 @@ export function updateBattleHazards(state: SimulationState, dt: number, damagePl
   }
 }
 
-export function updateHostileProjectiles(state: SimulationState, dt: number, damagePlayer: () => void): void {
+export function updateHostileProjectiles(
+  state: SimulationState, dt: number, damagePlayer: () => void, events?: SimulationEvents,
+  wind?: ReturnType<typeof activeWind>,
+): void {
   for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
     const eb = state.enemyBullets[i];
     const dist = Math.hypot(eb.x - state.player.x, eb.z - state.player.z);
     const step = state.player.catDomainTimer > 0 && dist < 8.5 ? dt * 0.3 : dt;
+    if (eb.riftAge !== undefined) {
+      const previous = eb.riftAge;
+      eb.riftAge += step;
+      if (previous < 0.5 && eb.riftAge >= 0.5) {
+        portalRipple(state, eb.x, eb.z);
+        eb.x += eb.x >= 0 ? -2.4 : 2.4;
+        portalRipple(state, eb.x, eb.z);
+        spawnParticles(state, eb.x, 0.25, eb.z, '#bf72ff', 6, 4);
+      }
+      if (eb.riftAge >= 1.05) {
+        portalRipple(state, eb.x, eb.z);
+        spawnParticles(state, eb.x, 0.3, eb.z, '#f0abff', 12, 7);
+        events?.onSfx('explode');
+        for (let k = 0; k < 6; k++) {
+          const angle = k * Math.PI / 3;
+          state.enemyBullets.push({
+            x: eb.x, z: eb.z, vx: Math.sin(angle) * 9, vz: Math.cos(angle) * 9, mesh: 'shulkerOrb',
+          });
+        }
+        state.enemyBullets.splice(i, 1);
+        continue;
+      }
+    }
     if (eb.homing && eb.homeTime !== undefined && eb.homeTime > 0) {
       eb.homeTime -= step;
       const dx = state.player.x - eb.x;
@@ -84,8 +112,8 @@ export function updateHostileProjectiles(state: SimulationState, dt: number, dam
       eb.vx += ((dx / d) * 6.5 - eb.vx) * Math.min(1, step * 1.8);
       eb.vz += ((dz / d) * 6.5 - eb.vz) * Math.min(1, step * 1.8);
     }
-    eb.x += eb.vx * step;
-    eb.z += eb.vz * step;
+    eb.x += (eb.vx + (wind?.x ?? 0) * 5) * step;
+    eb.z += eb.vz * windSpeed(eb.vz, wind?.z) * step;
     if (eb.skullFuse !== undefined) {
       eb.skullFuse -= step;
       if (eb.skullFuse <= 0) {

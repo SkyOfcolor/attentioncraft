@@ -758,3 +758,51 @@ body.flight-page {
     display: none;
   }
 }
+
+.parade-speech {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: .2rem .55rem;
+  border: 2px solid #412e24;
+  border-radius: .5rem .5rem .5rem 0;
+  background: #fff1cc;
+  color: #412e24;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.guide-gallery:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.guide-gallery article { border: 1px solid #465950; background: #1b2b25; }
+.guide-gallery img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: radial-gradient(ellipse at 50% 60%, #475b55, #263c35 68%, #20332d);
+}
+.guide-gallery h3 { margin: 12px 12px 6px; font-size: 16px; color: #edce89; }
+.guide-gallery p, .guide-gallery dl { margin: 0 12px 12px; font-size: 13px; line-height: 1.65; }
+.guide-gallery summary { cursor: pointer; padding: 9px 12px; border-top: 1px solid #465950; }
+
+.flight-guide {
+  width: min(53rem, 92vw);
+  box-sizing: border-box;
+  max-height: 80dvh;
+  overflow: auto;
+  padding: 18px;
+  color: #edf0dd;
+  background: #15231e;
+  border: 1px solid #7c957c;
+}
+.flight-guide::backdrop { background: #08110edb; }
+.flight-guide header, .flight-guide nav { display: flex; align-items: center; gap: 8px; }
+.flight-guide header { justify-content: space-between; }
+.flight-guide h2 { margin: 0; font-size: 19px; }
+.flight-guide nav { margin: 14px 0; flex-wrap: wrap; }
+.flight-guide nav [aria-pressed="true"] { color: #edce89; border-color: currentColor; }
+.flight-guide dt { color: #edce89; margin-top: 12px; }
+.flight-guide dd { margin: 4px 0 0; font-size: 13px; line-height: 1.6; }

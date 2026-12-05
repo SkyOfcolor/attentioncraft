@@ -9,6 +9,7 @@ import type {
   CharacterExpression,
   CharacterId,
   CharacterRig,
+  CharacterSpec,
   FlyerBakeOptions,
   PoseInputState,
 } from './types';
@@ -27,8 +28,11 @@ const tmpShiftY = new THREE.Matrix4().makeTranslation(0, -16.5, 0);
 /**
  * Instantiate an articulated Three.js character rig with dynamic face texture and pose updates.
  */
-export function createCharacterRig(id: CharacterId, fogColor?: THREE.Color): CharacterRig {
-  const spec = buildCharacterSpec(id);
+export function createCharacterRig(
+  id: CharacterId,
+  fogColor?: THREE.Color,
+  spec: CharacterSpec = buildCharacterSpec(id),
+): CharacterRig {
   const face = createFaceTexture(id);
   face.update(DEFAULT_EXPR);
 
@@ -102,8 +106,8 @@ export function createCharacterRig(id: CharacterId, fogColor?: THREE.Color): Cha
 export function bakeFlyerCharacter(
   id: CharacterId,
   opts: FlyerBakeOptions = {},
+  spec: CharacterSpec = buildCharacterSpec(id),
 ): BakedFlyerMeshes {
-  const spec = buildCharacterSpec(id);
   const s = opts.scale ?? 0.095;
   const isGpt = id === 'ChatGPT';
 

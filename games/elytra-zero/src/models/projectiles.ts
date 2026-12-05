@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
+import { createParadeEffects } from './paradeEffects';
 import { createVoxelGeometry } from '@shared/voxel/meshBuilder';
 
-export interface ProjectileGeometries {
+export interface ProjectileGeometries extends ReturnType<typeof createParadeEffects> {
   arrowGold: THREE.BufferGeometry;
   arrowRose: THREE.BufferGeometry;
   arrowSky: THREE.BufferGeometry;
@@ -60,6 +61,7 @@ function createOrb(size: number, core: string, edge: string, spark: string): THR
 
 export function createProjectileGeometries(): ProjectileGeometries {
   return {
+    ...createParadeEffects(),
     fireball: createOrb(1.25, '#f35834', '#ff8b39', '#ffe282'),
     counterOrb: createOrb(0.89, '#d384ff', '#ffdc75', '#ffffff'),
     witherBlue: createOrb(0.55, '#618cc7', '#96ddff', '#edfaff'),

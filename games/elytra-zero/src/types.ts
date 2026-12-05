@@ -1,8 +1,7 @@
-import type { CharacterId } from '@shared/characters/types';
+import type { CharacterId, CharacterRig } from '@shared/characters/types';
+import type { BufferGeometry, Color } from 'three';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
-
-export type WeaponKind = 'crossbow' | 'spread' | 'cannon' | 'laser' | 'onigiri';
 
 export type SfxCue =
   | 'arrow'
@@ -28,7 +27,22 @@ export type PlayerBulletMeshId =
   | 'onigiri'
   | 'riceShard'
   | 'reflectedCounter'
-  | 'reflectedFireball';
+  | 'reflectedFireball'
+  | 'triceratops'
+  | 'stegosaur'
+  | 'rex'
+  | 'pterosaur'
+  | 'mosasaur'
+  | 'dragon'
+  | 'ankylosaur'
+  | 'raptor'
+  | 'spine'
+  | 'goldClaw'
+  | 'clawMark'
+  | 'chiyoAssist'
+  | 'jayAssist'
+  | 'goldCoin'
+  | 'flatbread';
 
 export type EnemyBulletMeshId =
   | 'enemyShot'
@@ -81,7 +95,7 @@ export type EnemyType =
 
 export type BossType = 'boss_flagship' | 'boss_wither' | 'boss_lich' | 'boss_dragon' | 'boss_claude';
 
-export type PickupKind = 'swap' | 'skill' | 'heart' | 'nether_star';
+export type PickupKind = 'swap' | 'skill' | 'heart' | 'nether_star' | 'envelope';
 
 export type BiomeId = 'overworld_day' | 'nether' | 'overworld_night' | 'end' | 'shattered';
 
@@ -91,21 +105,41 @@ export type PortalKind = 'nether' | 'night' | 'end' | 'rift' | 'dawn';
 
 export type RgbTuple = readonly [number, number, number];
 
+export type PilotUpdate = (state: SimulationState, events: SimulationEvents, dt: number) => void;
+
+export type PilotPreviewRig = Pick<CharacterRig, 'root' | 'updatePose' | 'dispose'>;
+
+interface PilotModel {
+  createFlyerGeometry(): BufferGeometry;
+  createPreviewRig(fogColor: Color): PilotPreviewRig;
+}
+
+interface PilotSkill {
+  readonly name: string;
+  readonly description: string;
+  readonly activate: (state: SimulationState, events: SimulationEvents) => void;
+  readonly canActivate?: (player: PlayerState) => boolean;
+}
+
 export interface RosterEntry {
-  readonly id: CharacterId;
+  readonly id: string;
+  readonly model: CharacterId | PilotModel;
+  readonly name: string;
   readonly label: string;
-  readonly skillName: string;
   readonly tokenHex: string;
   readonly tokenRgb: RgbTuple;
   readonly hasDragonWings: boolean;
   readonly hasJetpack?: boolean;
   readonly elytraTint?: RgbTuple;
-  readonly weapon: WeaponKind;
   readonly tagline: string;
   readonly gear: string;
   readonly weaponName: string;
   readonly weaponDesc: string;
-  readonly skillDesc: string;
+  readonly firePrimary: PilotUpdate;
+  readonly skill?: PilotSkill;
+  readonly update?: PilotUpdate;
+  readonly onExit?: (state: SimulationState) => void;
+  readonly isBeamActive?: (player: PlayerState) => boolean;
 }
 
 export interface BiomeSpec {
@@ -126,6 +160,7 @@ export interface BiomeSpec {
 
 export interface PlayerState {
   charIdx: number;
+  parade: ReturnType<typeof import('./parade').createParadeState>;
   x: number;
   z: number;
   vx: number;
@@ -151,6 +186,21 @@ export interface Bullet {
   vz: number;
   dmg: number;
   mesh: PlayerBulletMeshId;
+  paradeHits?: Set<Enemy>;
+  visualOnly?: boolean;
+  markAngle?: number;
+  attached?: Enemy;
+  strikes?: number;
+  pulseCd?: number;
+  chainTarget?: Enemy;
+  leapTime?: number;
+  devoured?: boolean;
+  paradeLaunch?: import('./parade').Dinosaur;
+  heading?: number;
+  flightBoost?: number;
+  spineDelay?: number;
+  breachTarget?: Enemy;
+  breachDelay?: number;
   pierce?: number;
   lastHit?: Enemy | null;
   onigiri?: boolean;
@@ -175,6 +225,7 @@ export interface Bullet {
 }
 
 export interface EnemyBullet {
+  riftAge?: number;
   x: number;
   z: number;
   vx: number;
@@ -187,6 +238,13 @@ export interface EnemyBullet {
 }
 
 export interface Enemy {
+  dragon?: import('./dragonBattle').DragonBattle;
+  queen?: import('./dragonQueen').DragonQueen;
+  goldMarks?: number;
+  goldTime?: number;
+  swordStacks?: number;
+  swordTime?: number;
+  carriedTime?: number;
   type: EnemyType;
   ground?: boolean;
   x: number;
@@ -342,6 +400,7 @@ export interface SimulationState {
   score: number;
   bestScore: number;
   wave: number;
+  dragonEncounters: number;
   formationsSpawned: number;
   spawnTimer: number;
   shake: number;
