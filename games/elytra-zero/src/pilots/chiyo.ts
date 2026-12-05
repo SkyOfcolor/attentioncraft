@@ -41,13 +41,17 @@ export const fireCrossbow = projectileWeapon((state, events, x, z, od) => {
 });
 
 export function activateRicochetArrows(state: SimulationState, events: SimulationEvents): void {
+  castChiyoArrows(state, events, state.player.x, state.player.z);
+}
+
+export function castChiyoArrows(state: SimulationState, events: SimulationEvents, x: number, z: number) {
   events.onSfx('skill');
   state.enemyBullets = state.enemyBullets.filter(
-    (eb) => Math.hypot(eb.x - state.player.x, eb.z - state.player.z) > 9.5,
+    (eb) => Math.hypot(eb.x - x, eb.z - z) > 9.5,
   );
   state.shockwaves.push({
-    x: state.player.x,
-    z: state.player.z,
+    x: x,
+    z: z,
     r: 1,
     maxR: 12,
     life: 0.45,
@@ -56,8 +60,8 @@ export function activateRicochetArrows(state: SimulationState, events: Simulatio
   for (let i = 0; i < 8; i++) {
     const a = -1.05 + (i / 7) * 2.1;
     state.bullets.push({
-      x: state.player.x,
-      z: state.player.z - 1.2,
+      x: x,
+      z: z - 1.2,
       vx: Math.sin(a) * 38,
       vz: -Math.cos(a) * 38,
       dmg: 3.4,
@@ -69,5 +73,5 @@ export function activateRicochetArrows(state: SimulationState, events: Simulatio
       goldenTrail: true,
     });
   }
-  spawnParticles(state, state.player.x, 0.3, state.player.z, '#ffe26a', 20, 11);
+  spawnParticles(state, x, 0.3, z, '#ffe26a', 20, 11);
 }

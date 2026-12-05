@@ -1,3 +1,4 @@
+import { paradeImpact, specialDamage } from './parade';
 import { BOSS_NAMES, getBiomeForWave, getLoop, isBoss, X_LIM } from './constants';
 import { pickRandomPilotIndex } from './roster';
 import type {
@@ -523,7 +524,7 @@ function handleDeath(state: SimulationState, events: SimulationEvents, e: Enemy,
 function hitEnemies(state: SimulationState, events: SimulationEvents, e: Enemy): void {
   for (let j = state.bullets.length - 1; j >= 0; j--) {
     const b = state.bullets[j];
-    if (b.lastHit === e || (b.reflected === 'counter' && e.type !== 'boss_lich')) continue;
+    if (b.visualOnly || b.paradeHits?.has(e) || b.lastHit === e || (b.reflected === 'counter' && e.type !== 'boss_lich')) continue;
     if (Math.hypot(b.x - e.x, b.z - e.z) >= e.radius + 0.5) continue;
 
     if (b.reflected === 'counter' && e.shields > 0) {
@@ -540,7 +541,13 @@ function hitEnemies(state: SimulationState, events: SimulationEvents, e: Enemy):
     } else {
       if (b.applySlow) e.slowTimer = Math.max(e.slowTimer, b.applySlow);
       if (b.applyWeaken) e.weakenTimer = Math.max(e.weakenTimer, b.applyWeaken);
-      if (applyEnemyDamage(e, b.dmg) > 0 && b.reflected === 'fireball') {
+      const dealt = applyEnemyDamage(e, b.dmg);
+      if (dealt > 0) {
+        paradeImpact(state, b, e);
+        b.paradeHits?.add(e);
+        if (b.mesh === 'rex') b.dmg = specialDamage * (b.pierce === 3 ? 1.2 : 0.8) + state.player.parade.rexBonus;
+      }
+      if (dealt > 0 && b.reflected === 'fireball') {
         awardScore(state, e.ground || e.type === 'boss_wither' ? 280 : 140);
         burst(state, e.x, e.z, 3.25, '#ffaa49', [1, 0.56, 0.24], 9, false, e);
         events.onToast('✦ 恶魂火球击返命中');
@@ -581,12 +588,20 @@ export function updateEnemiesAndCollisions(
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
     const boss = isBoss(e.type);
+    if (e.carriedTime !== undefined) {
+      e.carriedTime += dt;
+      e.z -= 8 * dt;
+      if (e.carriedTime < 0.65 && e.hp > 0) continue;
+      e.hp = 0;
+    }
+    if (e.goldTime && (e.goldTime -= dt) <= 0) e.goldMarks = 0;
+    if (e.swordTime && (e.swordTime -= dt) <= 0) e.swordStacks = 0;
     e.slowTimer = Math.max(0, e.slowTimer - dt);
     e.weakenTimer = Math.max(0, e.weakenTimer - dt);
     e.resonanceCd = Math.max(0, e.resonanceCd - dt);
     e.stun = Math.max(0, e.stun - dt);
     e.flash = Math.max(0, e.flash - dt);
-    const moveDt = dt * (e.slowTimer > 0 ? (boss ? 0.72 : 0.55) : 1);
+    const moveDt = dt * (1 - 0.12 * (e.swordStacks ?? 0)) * (e.slowTimer > 0 ? (boss ? 0.72 : 0.55) : 1);
     e.age += moveDt;
     if (e.stun <= 0) e.fireCd -= dt * (e.slowTimer > 0 ? (boss ? 0.82 : 0.7) : 1);
     if (e.hp > 0) hitEnemies(state, events, e);

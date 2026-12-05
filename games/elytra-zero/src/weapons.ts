@@ -1,4 +1,4 @@
-import { BEST_KEY, hexToSrgbTuple } from './constants';
+import { BEST_KEY, hexToSrgbTuple, isBoss } from './constants';
 import type { Enemy, PilotUpdate, SimulationEvents, SimulationState } from './types';
 
 export function spawnParticles(
@@ -44,11 +44,15 @@ export function awardScore(state: SimulationState, score: number): void {
   }
 }
 
-export function applyEnemyDamage(enemy: Enemy, baseDmg: number): number {
+export function applyEnemyDamage(enemy: Enemy, baseDmg: number, executeChance = 0.05): number {
   if (enemy.shields > 0 || (enemy.type === 'boss_flagship' && enemy.stun > 0)) return 0;
   const armor = enemy.type === 'boss_wither' && enemy.stage === 2 ? 0.72 : 1;
-  const dealt = baseDmg * armor * (enemy.weakenTimer > 0 ? 1.35 : 1.0);
+  const marked = (enemy.goldTime ?? 0) > 0;
+  const boss = isBoss(enemy.type);
+  const markMultiplier = marked && boss ? 1 + 0.05 * (enemy.goldMarks ?? 0) : 1;
+  const dealt = baseDmg * armor * markMultiplier * (enemy.weakenTimer > 0 ? 1.35 : 1.0);
   enemy.hp -= dealt;
+  if (marked && !boss && enemy.hp > 0 && Math.random() < executeChance) enemy.hp = 0;
   return dealt;
 }
 

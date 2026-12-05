@@ -13,7 +13,7 @@ export function reflectProjectiles(state: SimulationState, events: SimulationEve
     let hit = laser && hostile.z < state.player.z - 0.3 && Math.abs(hostile.x - state.player.x) < radius + 0.75;
     for (let j = state.bullets.length - 1; !hit && j >= 0; j--) {
       const b = state.bullets[j];
-      if (b.reflected) continue;
+      if (b.reflected || b.visualOnly) continue;
       const dx = b.x - hostile.x;
       const dz = b.z - hostile.z;
       const speedSq = b.vx * b.vx + b.vz * b.vz;

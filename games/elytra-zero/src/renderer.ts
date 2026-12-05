@@ -1,3 +1,4 @@
+import { DAVID_ID } from './parade';
 import * as THREE from 'three';
 import { prefersReducedMotion, type VoxelStage } from '@shared/engine/stage';
 import {
@@ -66,6 +67,21 @@ const PLAYER_BULLET_IDS: readonly PlayerBulletMeshId[] = [
   'riceShard',
   'reflectedFireball',
   'reflectedCounter',
+  'triceratops',
+  'stegosaur',
+  'rex',
+  'pterosaur',
+  'mosasaur',
+  'dragon',
+  'ankylosaur',
+  'raptor',
+  'spine',
+  'goldClaw',
+  'clawMark',
+  'chiyoAssist',
+  'jayAssist',
+  'goldCoin',
+  'flatbread',
 ];
 
 const ENEMY_BULLET_IDS: readonly EnemyBulletMeshId[] = [
@@ -309,6 +325,26 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     return mesh;
   });
 
+  const lengths = {
+    raptor: 1, pterosaur: 1.45, ankylosaur: 1.85, triceratops: 2.2,
+    stegosaur: 2.4, rex: 3, mosasaur: 3.8, dragon: 5,
+  } as const;
+  const dinosaurScale: Partial<Record<PlayerBulletMeshId, number>> = {};
+  const diameter: Partial<Record<PlayerBulletMeshId, number>> = {};
+  const dimensions = new THREE.Vector3();
+  const davidGeometry = pilotMeshes[ROSTER.findIndex((pilot) => pilot.id === DAVID_ID)]?.geometry ?? flyerGeoms.Chiyo;
+  davidGeometry.computeBoundingBox();
+  davidGeometry.boundingBox!.getSize(dimensions);
+  const pilotLength = Math.max(dimensions.x, dimensions.z) * 1.06;
+  for (const id of Object.keys(lengths) as (keyof typeof lengths)[]) {
+    const geom = projGeoms[id];
+    geom.computeBoundingBox();
+    geom.boundingBox!.getSize(dimensions);
+    dinosaurScale[id] = pilotLength * lengths[id] / Math.max(dimensions.x, dimensions.z);
+    geom.computeBoundingSphere();
+    diameter[id] = geom.boundingSphere!.radius * 2;
+  }
+
   const playerShadowMesh = new THREE.Mesh(pilotMeshes[0].geometry, playerShadowMat);
   playerShadowMesh.rotation.order = 'YXZ';
   scene.add(playerShadowMesh, playerRoot);
@@ -486,6 +522,10 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   }
 
   const bulletMat = trackMat();
+  const paradeFloat = new THREE.Mesh(projGeoms.flowerFloat, bulletMat);
+  paradeFloat.scale.set(2.8, 2, 2.8);
+  scene.add(paradeFloat);
+
   const playerBulletInsts: Record<PlayerBulletMeshId, THREE.InstancedMesh> = {
     arrowGold: new THREE.InstancedMesh(projGeoms.arrowGold, bulletMat, MAX_BULLETS_PER_TYPE),
     arrowRose: new THREE.InstancedMesh(projGeoms.arrowRose, bulletMat, MAX_BULLETS_PER_TYPE),
@@ -497,6 +537,21 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     riceShard: new THREE.InstancedMesh(projGeoms.riceShard, bulletMat, MAX_BULLETS_PER_TYPE),
     reflectedFireball: new THREE.InstancedMesh(projGeoms.reflectedFireball, bulletMat, MAX_BULLETS_PER_TYPE),
     reflectedCounter: new THREE.InstancedMesh(projGeoms.reflectedCounter, bulletMat, MAX_BULLETS_PER_TYPE),
+    triceratops: new THREE.InstancedMesh(projGeoms.triceratops, bulletMat, MAX_BULLETS_PER_TYPE),
+    stegosaur: new THREE.InstancedMesh(projGeoms.stegosaur, bulletMat, MAX_BULLETS_PER_TYPE),
+    rex: new THREE.InstancedMesh(projGeoms.rex, bulletMat, MAX_BULLETS_PER_TYPE),
+    pterosaur: new THREE.InstancedMesh(projGeoms.pterosaur, bulletMat, MAX_BULLETS_PER_TYPE),
+    mosasaur: new THREE.InstancedMesh(projGeoms.mosasaur, bulletMat, MAX_BULLETS_PER_TYPE),
+    dragon: new THREE.InstancedMesh(projGeoms.dragon, bulletMat, MAX_BULLETS_PER_TYPE),
+    ankylosaur: new THREE.InstancedMesh(projGeoms.ankylosaur, bulletMat, MAX_BULLETS_PER_TYPE),
+    raptor: new THREE.InstancedMesh(projGeoms.raptor, bulletMat, MAX_BULLETS_PER_TYPE),
+    spine: new THREE.InstancedMesh(projGeoms.spine, bulletMat, MAX_BULLETS_PER_TYPE),
+    goldClaw: new THREE.InstancedMesh(projGeoms.goldClaw, bulletMat, MAX_BULLETS_PER_TYPE),
+    clawMark: new THREE.InstancedMesh(projGeoms.clawMark, bulletMat, MAX_BULLETS_PER_TYPE),
+    chiyoAssist: new THREE.InstancedMesh(projGeoms.chiyoAssist, bulletMat, MAX_BULLETS_PER_TYPE),
+    jayAssist: new THREE.InstancedMesh(projGeoms.jayAssist, bulletMat, MAX_BULLETS_PER_TYPE),
+    goldCoin: new THREE.InstancedMesh(projGeoms.goldCoin, bulletMat, MAX_BULLETS_PER_TYPE),
+    flatbread: new THREE.InstancedMesh(projGeoms.flatbread, bulletMat, MAX_BULLETS_PER_TYPE),
   };
   const playerBulletCounts: Record<PlayerBulletMeshId, number> = {
     arrowGold: 0,
@@ -509,6 +564,21 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     riceShard: 0,
     reflectedFireball: 0,
     reflectedCounter: 0,
+    triceratops: 0,
+    stegosaur: 0,
+    rex: 0,
+    pterosaur: 0,
+    mosasaur: 0,
+    dragon: 0,
+    ankylosaur: 0,
+    raptor: 0,
+    spine: 0,
+    goldClaw: 0,
+    clawMark: 0,
+    chiyoAssist: 0,
+    jayAssist: 0,
+    goldCoin: 0,
+    flatbread: 0,
   };
   for (const id of PLAYER_BULLET_IDS) {
     const inst = playerBulletInsts[id];
@@ -591,6 +661,15 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     particleInst.setColorAt(i, tmpColor);
   }
   scene.add(particleInst);
+
+  const surface = stage.renderer.domElement;
+  const speech = surface?.ownerDocument.createElement('span');
+  const speechPoint = new THREE.Vector3();
+  if (speech) {
+    speech.className = 'parade-speech';
+    speech.hidden = true;
+    surface.parentElement?.append(speech);
+  }
 
   function render(state: SimulationState): void {
     const { time, player } = state;
@@ -1075,27 +1154,46 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       }
     }
 
+    paradeFloat.visible = player.parade.floatTime > 0 && state.phase === 'playing';
+    if (paradeFloat.visible) {
+      const entrance = reduceMotion ? 0 : Math.max(0, (player.parade.floatTime - 5.4) / 0.6);
+      paradeFloat.position.set(player.x, -0.7, player.z + 4 * entrance);
+    }
+
     // 7. Player Projectiles (InstancedMesh batches)
     for (let i = 0; i < PLAYER_BULLET_IDS.length; i++) {
       playerBulletCounts[PLAYER_BULLET_IDS[i]] = 0;
     }
     for (let i = 0; i < state.bullets.length; i++) {
       const b = state.bullets[i];
+      if (b.mesh === 'clawMark' && (b.markAngle ?? 0) > 0 && (b.ttl ?? 0) > 0.46) continue;
       const count = playerBulletCounts[b.mesh];
       if (count >= MAX_BULLETS_PER_TYPE) continue;
-      const yaw = b.onigiri ? time * 7 : Math.atan2(b.vx, -b.vz);
+      const spinningBread = !reduceMotion && (b.mesh === 'flatbread' || b.mesh === 'goldCoin');
+      const yaw = spinningBread ? time * 3 : b.onigiri ? time * 7 : Math.atan2(b.vx, -b.vz);
+      let scale = dinosaurScale[b.mesh] ?? 1;
+      const span = diameter[b.mesh];
+      if (span) {
+        const view = camera.matrixWorldInverse.elements;
+        const depth = -(view[2] * b.x + view[6] * 0.15 + view[10] * b.z + view[14]);
+        const halfView = Math.tan(camera.fov * Math.PI / 360) * Math.min(camera.aspect, 1);
+        scale = Math.max(0, Math.min(scale, depth * halfView / ((1 + halfView) * span)));
+      }
+      if (span) scale *= b.paradeLaunch ? 0.48 : 0.7;
       setInstanceTRS(
         playerBulletInsts[b.mesh],
         count,
         b.x,
-        0.15,
+        b.mesh === 'mosasaur' && b.visualOnly && !b.paradeLaunch && !reduceMotion
+          ? -16 + 20 * Math.sin(Math.PI * (b.ttl ?? 0) / 1.65)
+          : b.mesh === 'pterosaur' && b.visualOnly && !b.paradeLaunch ? 1.1 + 2.4 * (0.65 - (b.ttl ?? 0.65)) : 0.15,
         b.z,
-        b.onigiri ? time * 4 : 0,
-        -yaw,
+        b.onigiri ? time * 4 : spinningBread ? 0.18 * Math.sin(time * 3 + b.z * 0.18) : 0,
+        b.markAngle ?? -yaw,
         0,
-        1,
-        1,
-        1,
+        scale,
+        scale,
+        scale,
       );
       playerBulletCounts[b.mesh] = count + 1;
     }
@@ -1164,7 +1262,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
         slot.mesh.scale.setScalar(1.1);
         srgbTupleToColor(getPilot(targetIdx).tokenRgb, slot.mat.uniforms.uTint.value);
       } else {
-        const geom = (p.kind === 'skill' || p.kind === 'nether_star') ? projGeoms.pickupSkill : projGeoms.pickupApple;
+        const geom = p.kind === 'envelope' ? projGeoms.envelope :
+          p.kind === 'skill' || p.kind === 'nether_star' ? projGeoms.pickupSkill : projGeoms.pickupApple;
         if (slot.mesh.geometry !== geom) {
           slot.mesh.geometry = geom;
         }
@@ -1242,6 +1341,17 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     }
 
     stage.renderer.render(scene, camera);
+    if (speech) {
+      const speaking = state.time - player.parade.speechTime < 1.8 && player.parade.speech;
+      const hurting = player.parade.envelopeTime > 8;
+      speech.hidden = state.phase !== 'playing' || (!speaking && !hurting);
+      if (!speech.hidden) {
+        speechPoint.set(player.x, 1.8, player.z).project(camera);
+        speech.textContent = speaking || '心痛……我的钱！';
+        speech.style.left = `${surface.offsetLeft + (speechPoint.x + 1) * surface.clientWidth / 2}px`;
+        speech.style.top = `${surface.offsetTop + (1 - speechPoint.y) * surface.clientHeight / 2}px`;
+      }
+    }
   }
 
   function resize(width: number, height: number): void {
@@ -1252,6 +1362,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   }
 
   function dispose(): void {
+    speech?.remove();
     disposeGeometries(flyerGeoms);
     for (const geometry of customPilotGeometries) geometry.dispose();
     disposeGeometries(projGeoms);

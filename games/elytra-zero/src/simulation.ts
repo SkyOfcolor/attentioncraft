@@ -1,3 +1,4 @@
+import { collectEnvelope, createParadeState, DAVID_ID, expireParadeProjectile, updateParadeProjectile } from './parade';
 import {
   inAirflow,
   BEST_KEY,
@@ -62,6 +63,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     curFog: [BIOMES[0].fog[0], BIOMES[0].fog[1], BIOMES[0].fog[2]],
     player: {
       charIdx: pickRandomPilotIndex(),
+      parade: createParadeState(),
       x: 0,
       z: 7.5,
       vx: 0,
@@ -127,6 +129,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.shake = 0;
     getPilot(state.player.charIdx).onExit?.(state);
     state.player.charIdx = pickRandomPilotIndex();
+    state.player.parade = createParadeState();
     state.player.x = 0;
     state.player.z = 7.5;
     state.player.vx = 0;
@@ -420,11 +423,20 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
       if (b.ttl !== undefined) {
+        const previousTtl = b.ttl;
         b.ttl -= dt;
+        if (b.mesh === 'mosasaur' && previousTtl > 0.42 && b.ttl <= 0.42) {
+          state.shockwaves.push({ x: b.x, z: b.z, r: 0, maxR: 4.6, life: 0.55, tint: [0.18, 0.68, 1] });
+        }
         if (b.ttl <= 0) {
+          expireParadeProjectile(state, b);
           state.bullets.splice(i, 1);
           continue;
         }
+      }
+      if (!updateParadeProjectile(state, events, b, dt)) {
+        state.bullets.splice(i, 1);
+        continue;
       }
       if (b.onigiri && b.fuse !== undefined) {
         b.fuse -= dt;
@@ -441,7 +453,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
         b.vx = dx / d * 22;
         b.vz = dz / d * 22;
       }
-      if (b.homing && state.enemies.length > 0) {
+      if (b.homing && b.mesh !== 'pterosaur' && state.enemies.length > 0) {
         let best = state.enemies[0];
         let bestD = Infinity;
         for (const e of state.enemies) {
@@ -675,7 +687,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
         p.x += (state.player.x - p.x) * t;
         p.z += (state.player.z - p.z) * t;
       }
-      if (Math.hypot(p.x - state.player.x, p.z - state.player.z) < 1.65) {
+      const canCollect = p.kind !== 'envelope' || getPilot(state.player.charIdx).id === DAVID_ID;
+      if (canCollect && Math.hypot(p.x - state.player.x, p.z - state.player.z) < 1.65) {
         if (p.kind === 'swap') {
           const targetIdx = getTotemPilotIndex(p.startIdx, p.age);
           const target = getPilot(targetIdx);
@@ -693,6 +706,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
             events.onToast(`✦ 不死图腾 · 切换：${target.label}${skillLabel}`);
           }
           spawnParticles(state, p.x, 0.3, p.z, target.tokenHex, 14, 7);
+        } else if (p.kind === 'envelope') {
+          collectEnvelope(state, events, p.x, p.z);
         } else if (p.kind === 'skill' || p.kind === 'nether_star') {
           events.onSfx('pickup');
           state.player.skills = Math.min(5, state.player.skills + 1);

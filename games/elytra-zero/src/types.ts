@@ -27,7 +27,22 @@ export type PlayerBulletMeshId =
   | 'onigiri'
   | 'riceShard'
   | 'reflectedCounter'
-  | 'reflectedFireball';
+  | 'reflectedFireball'
+  | 'triceratops'
+  | 'stegosaur'
+  | 'rex'
+  | 'pterosaur'
+  | 'mosasaur'
+  | 'dragon'
+  | 'ankylosaur'
+  | 'raptor'
+  | 'spine'
+  | 'goldClaw'
+  | 'clawMark'
+  | 'chiyoAssist'
+  | 'jayAssist'
+  | 'goldCoin'
+  | 'flatbread';
 
 export type EnemyBulletMeshId =
   | 'enemyShot'
@@ -80,7 +95,7 @@ export type EnemyType =
 
 export type BossType = 'boss_flagship' | 'boss_wither' | 'boss_lich' | 'boss_dragon' | 'boss_claude';
 
-export type PickupKind = 'swap' | 'skill' | 'heart' | 'nether_star';
+export type PickupKind = 'swap' | 'skill' | 'heart' | 'nether_star' | 'envelope';
 
 export type BiomeId = 'overworld_day' | 'nether' | 'overworld_night' | 'end' | 'shattered';
 
@@ -145,6 +160,7 @@ export interface BiomeSpec {
 
 export interface PlayerState {
   charIdx: number;
+  parade: ReturnType<typeof import('./parade').createParadeState>;
   x: number;
   z: number;
   vx: number;
@@ -170,6 +186,21 @@ export interface Bullet {
   vz: number;
   dmg: number;
   mesh: PlayerBulletMeshId;
+  paradeHits?: Set<Enemy>;
+  visualOnly?: boolean;
+  markAngle?: number;
+  attached?: Enemy;
+  strikes?: number;
+  pulseCd?: number;
+  chainTarget?: Enemy;
+  leapTime?: number;
+  devoured?: boolean;
+  paradeLaunch?: import('./parade').Dinosaur;
+  heading?: number;
+  flightBoost?: number;
+  spineDelay?: number;
+  breachTarget?: Enemy;
+  breachDelay?: number;
   pierce?: number;
   lastHit?: Enemy | null;
   onigiri?: boolean;
@@ -206,6 +237,11 @@ export interface EnemyBullet {
 }
 
 export interface Enemy {
+  goldMarks?: number;
+  goldTime?: number;
+  swordStacks?: number;
+  swordTime?: number;
+  carriedTime?: number;
   type: EnemyType;
   ground?: boolean;
   x: number;

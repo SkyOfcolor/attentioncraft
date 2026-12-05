@@ -1,3 +1,5 @@
+import { davidModel } from './models/david';
+import { activateParade, canActivateParade, DAVID_ID, endParade, fireDavidPrimary, updateParade } from './parade';
 import { hexToSrgbTuple } from './constants';
 import type { RosterEntry } from './types';
 import { activateRicochetArrows, fireCrossbow } from './pilots/chiyo';
@@ -110,6 +112,29 @@ export const ROSTER: readonly [RosterEntry, ...RosterEntry[]] = [
       name: '巨鲸跃海',
       description: '自后方召唤巨鲸沿纵轴向前碾压推进，大范围清扫航道敌弹并对沿途敌机造成巨额冲撞伤害。',
       activate: summonWhale,
+    },
+  },
+  {
+    id: DAVID_ID,
+    model: davidModel,
+    name: 'David',
+    label: 'David',
+    tokenHex: '#ffae54',
+    tokenRgb: hexToSrgbTuple('#ffae54'),
+    hasDragonWings: false,
+    elytraTint: [0.3, 0.85, 0.74],
+    tagline: '画饼召恐龙 · 花车与红包助战',
+    gear: '青绿鞘翅 · 恐龙花车',
+    weaponName: '画饼',
+    weaponDesc: '普通大饼造成 1 点伤害。恐龙触发概率从 5% 起步，每发普通大饼增加 1 个百分点，触发后重置。拾取红包可获得 10 秒三向金币散射。',
+    firePrimary: fireDavidPrimary,
+    update: updateParade,
+    onExit: endParade,
+    skill: {
+      name: '项目来了',
+      description: '乘上花车 6 秒，降低射速，每轮必定召出恐龙。与红包重叠时，金币散射变为恐龙散射。',
+      activate: activateParade,
+      canActivate: canActivateParade,
     },
   },
 ];
