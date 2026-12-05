@@ -50,6 +50,7 @@
             <button type="button" class="hud-btn hud-bomb" data-flight-skill>
               <span data-flight-skill-label>折跃箭阵 ×2</span>
             </button>
+            <button type="button" class="hud-btn" data-guide-open aria-haspopup="dialog">飞行图鉴</button>
             <button type="button" class="hud-btn" data-flight-mute aria-pressed="false">
               音效
             </button>
@@ -98,6 +99,23 @@
             </div>
           </div>
         </div>
+
+        <dialog class="flight-guide" data-guide aria-labelledby="guide-title">
+          <header>
+            <h2 id="guide-title">飞行图鉴</h2>
+            <form method="dialog"><button type="submit" class="hud-btn" autofocus>关闭</button></form>
+          </header>
+          <nav aria-label="图鉴分类">
+            <button type="button" class="hud-btn" data-guide-category="pilots" aria-pressed="true">角色</button>
+            <button type="button" class="hud-btn" data-guide-category="maps" aria-pressed="false">地图</button>
+            <button type="button" class="hud-btn" data-guide-category="items" aria-pressed="false">道具</button>
+            <button type="button" class="hud-btn" data-guide-category="bosses" aria-pressed="false">Boss</button>
+          </nav>
+          <section class="guide-gallery" data-guide-panel="pilots" aria-label="角色"></section>
+          <section class="guide-gallery" data-guide-panel="maps" aria-label="地图" hidden></section>
+          <section class="guide-gallery" data-guide-panel="items" aria-label="道具" hidden></section>
+          <section class="guide-gallery" data-guide-panel="bosses" aria-label="Boss" hidden></section>
+        </dialog>
 
         <div class="flight-legend">
           <span>移动：WASD / 方向键 / 触屏任意处滑动摇杆</span>
