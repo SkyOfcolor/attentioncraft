@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { createCharacterRig } from '@shared/characters/rig';
-import type { CharacterId, CharacterRig, PoseInputState } from '@shared/characters/types';
+import type { PoseInputState } from '@shared/characters/types';
 import { prefersReducedMotion, createVoxelStage } from '@shared/engine/stage';
 import { createVoxelMaterial } from '@shared/voxel/materials';
 import { createVoxelGeometry } from '@shared/voxel/meshBuilder';
-import { ROSTER } from './constants';
-import type { RosterEntry } from './types';
+import { PILOTS_BY_ID, ROSTER } from './roster';
+import type { PilotPreviewRig } from './types';
 
 export interface CharacterShowcaseOptions {
   root?: ParentNode;
@@ -13,7 +13,7 @@ export interface CharacterShowcaseOptions {
 }
 
 export interface CharacterShowcase {
-  select(id: CharacterId): void;
+  select(id: string): void;
   update(dt: number): void;
   dispose(): void;
 }
@@ -22,10 +22,6 @@ const DEFAULT_YAW = 0.28;
 const AUTO_SPIN_RAD_PER_SEC = 0.34;
 const DRAG_RAD_PER_PX = 0.012;
 const CLICK_MAX_DRAG_PX = 6;
-
-const ROSTER_BY_ID = new Map<CharacterId, RosterEntry>(
-  ROSTER.map((entry) => [entry.id, entry]),
-);
 
 const poseInput: PoseInputState = {
   lookX: 0,
@@ -51,7 +47,22 @@ export function createCharacterShowcase(
 ): CharacterShowcase {
   const root = opts.root ?? document;
   const canvas = root.querySelector<HTMLCanvasElement>('[data-showcase-canvas]');
-  const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-showcase-tab]'));
+  const tabList = root.querySelector<HTMLElement>('[data-showcase-tabs]');
+  const tabs = tabList ? ROSTER.map((pilot) => {
+    const button = tabList.ownerDocument.createElement('button');
+    button.type = 'button';
+    button.className = 'showcase-tab';
+    button.setAttribute('role', 'tab');
+    button.dataset.showcaseTab = pilot.id;
+
+    const swatch = tabList.ownerDocument.createElement('i');
+    swatch.style.background = pilot.tokenHex;
+    const name = tabList.ownerDocument.createElement('span');
+    name.textContent = pilot.name;
+    button.append(swatch, name);
+    return button;
+  }) : [];
+  tabList?.replaceChildren(...tabs);
   const swatchEl = root.querySelector<HTMLElement>('[data-showcase-swatch]');
   const nameEl = root.querySelector<HTMLElement>('[data-showcase-name]');
   const taglineEl = root.querySelector<HTMLElement>('[data-showcase-tagline]');
@@ -61,11 +72,10 @@ export function createCharacterShowcase(
   const skillNameEl = root.querySelector<HTMLElement>('[data-showcase-skill-name]');
   const skillDescEl = root.querySelector<HTMLElement>('[data-showcase-skill-desc]');
 
-  let activeId: CharacterId = ROSTER[0]?.id ?? 'Chiyo';
+  let activeId = ROSTER[0].id;
 
-  const updateDossier = (id: CharacterId): void => {
-    const entry = ROSTER_BY_ID.get(id) ?? ROSTER[0];
-    if (!entry) return;
+  const updateDossier = (id: string): void => {
+    const entry = PILOTS_BY_ID.get(id) ?? ROSTER[0];
 
     for (const tab of tabs) {
       const selected = tab.dataset.showcaseTab === entry.id;
@@ -74,21 +84,21 @@ export function createCharacterShowcase(
     }
 
     if (swatchEl) swatchEl.style.background = entry.tokenHex;
-    if (nameEl) nameEl.textContent = entry.id;
+    if (nameEl) nameEl.textContent = entry.name;
     if (taglineEl) taglineEl.textContent = entry.tagline;
     if (gearEl) gearEl.textContent = entry.gear;
     if (weaponNameEl) weaponNameEl.textContent = entry.weaponName;
     if (weaponDescEl) weaponDescEl.textContent = entry.weaponDesc;
-    if (skillNameEl) skillNameEl.textContent = entry.skillName;
-    if (skillDescEl) skillDescEl.textContent = entry.skillDesc;
+    if (skillNameEl) skillNameEl.textContent = entry.skill?.name ?? '无符卡';
+    if (skillDescEl) skillDescEl.textContent = entry.skill?.description ?? '';
   };
 
   if (!canvas) {
     const onTabClick = (event: Event): void => {
       const target = event.currentTarget;
       if (!(target instanceof HTMLButtonElement)) return;
-      const id = target.dataset.showcaseTab as CharacterId | undefined;
-      if (id && ROSTER_BY_ID.has(id)) {
+      const id = target.dataset.showcaseTab;
+      if (id && PILOTS_BY_ID.has(id)) {
         activeId = id;
         updateDossier(id);
       }
@@ -99,8 +109,8 @@ export function createCharacterShowcase(
     updateDossier(activeId);
 
     return {
-      select(id: CharacterId): void {
-        if (!ROSTER_BY_ID.has(id)) return;
+      select(id: string): void {
+        if (!PILOTS_BY_ID.has(id)) return;
         activeId = id;
         updateDossier(id);
       },
@@ -152,12 +162,13 @@ export function createCharacterShowcase(
   const pedestalMesh = new THREE.Mesh(pedestalGeom, pedestalMat);
   turntable.add(pedestalMesh);
 
-  const rigs = new Map<CharacterId, CharacterRig>();
+  const rigs = new Map<string, PilotPreviewRig>();
 
-  const ensureRig = (id: CharacterId): CharacterRig => {
+  const ensureRig = (id: string): PilotPreviewRig => {
     let rig = rigs.get(id);
     if (!rig) {
-      rig = createCharacterRig(id, fogColor);
+      const { model } = PILOTS_BY_ID.get(id) ?? ROSTER[0];
+      rig = typeof model === 'string' ? createCharacterRig(model, fogColor) : model.createPreviewRig(fogColor);
       rig.root.visible = false;
       turntable.add(rig.root);
       rigs.set(id, rig);
@@ -208,8 +219,8 @@ export function createCharacterShowcase(
     observer.observe(canvas);
   }
 
-  const select = (id: CharacterId): void => {
-    if (!ROSTER_BY_ID.has(id)) return;
+  const select = (id: string): void => {
+    if (!PILOTS_BY_ID.has(id)) return;
     activeId = id;
     updateDossier(id);
     const nextRig = ensureRig(id);
@@ -226,8 +237,8 @@ export function createCharacterShowcase(
   const onTabClick = (event: Event): void => {
     const target = event.currentTarget;
     if (!(target instanceof HTMLButtonElement)) return;
-    const id = target.dataset.showcaseTab as CharacterId | undefined;
-    if (id && ROSTER_BY_ID.has(id)) {
+    const id = target.dataset.showcaseTab;
+    if (id && PILOTS_BY_ID.has(id)) {
       select(id);
     }
   };

@@ -8,22 +8,19 @@ import {
   isBoss,
   PORTAL_COLORS,
   PORTAL_LABELS,
-  ROSTER,
   X_LIM,
   Z_BOT,
   Z_TOP,
 } from './constants';
 import { reflectProjectiles, updateBattleHazards, updateHostileProjectiles } from './battle';
 import { spawnFormation, updateEnemiesAndCollisions } from './enemies';
-import type { Enemy, SimulationEvents, SimulationInput, SimulationState } from './types';
+import { getPilot, getTotemPilotIndex, pickRandomPilotIndex } from './roster';
+import type { Enemy, RosterEntry, SimulationEvents, SimulationInput, SimulationState } from './types';
 import {
   applyEnemyDamage,
   awardScore,
   detonateOnigiri,
-  firePrimaryWeapon,
   spawnParticles,
-  triggerPlayerSkill,
-  triggerResonanceBurst,
 } from './weapons';
 
 export interface ElytraSimulation {
@@ -33,10 +30,6 @@ export interface ElytraSimulation {
   resumeGame(): void;
   triggerSkill(): void;
   update(dt: number, input: SimulationInput): void;
-}
-
-function pickRandomCharIdx(): number {
-  return Math.floor(Math.random() * ROSTER.length);
 }
 
 function readBestScore(): number {
@@ -68,7 +61,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     curSky: [BIOMES[0].sky[0], BIOMES[0].sky[1], BIOMES[0].sky[2]],
     curFog: [BIOMES[0].fog[0], BIOMES[0].fog[1], BIOMES[0].fog[2]],
     player: {
-      charIdx: pickRandomCharIdx(),
+      charIdx: pickRandomPilotIndex(),
       x: 0,
       z: 7.5,
       vx: 0,
@@ -132,7 +125,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.formationsSpawned = 0;
     state.spawnTimer = 0.6;
     state.shake = 0;
-    state.player.charIdx = pickRandomCharIdx();
+    getPilot(state.player.charIdx).onExit?.(state);
+    state.player.charIdx = pickRandomPilotIndex();
     state.player.x = 0;
     state.player.z = 7.5;
     state.player.vx = 0;
@@ -144,10 +138,6 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.player.laserTickCd = 0;
     state.player.invuln = 1.0;
     state.player.overdrive = 0;
-    state.player.dragonBeam = 0;
-    state.player.catDomainTimer = 0;
-    state.player.gptOrbCharge = 0;
-    state.player.gptOrbAbsorbed = 0;
     state.bullets = [];
     state.enemyBullets = [];
     state.enemies = [];
@@ -174,7 +164,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.phase = 'playing';
     events.onHideOverlay();
     events.onHudDirty();
-    const lead = ROSTER[state.player.charIdx] ?? ROSTER[0];
+    const lead = getPilot(state.player.charIdx);
     events.onToast(`✦ 随机出战：${lead.label} · 进入主世界白天`);
   }
 
@@ -195,7 +185,17 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
   }
 
   function triggerSkill(): void {
-    if (!state.portal || state.portal.passed) triggerPlayerSkill(state, events);
+    if (state.phase !== 'playing' || state.player.skills <= 0 || (state.portal && !state.portal.passed)) return;
+
+    const pilot = getPilot(state.player.charIdx);
+    const skill = pilot.skill;
+    if (!skill || skill.canActivate?.(state.player) === false) return;
+
+    state.player.skills--;
+    state.shake = 0.45;
+    events.onToast(`✦ 符卡发动：${pilot.label} · ${skill.name}`);
+    skill.activate(state, events);
+    events.onHudDirty();
   }
 
   function damagePlayer(): void {
@@ -265,7 +265,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     if (portal.z > 24) state.portal = null;
   }
 
-  function updateCombat(dt: number, ch: (typeof ROSTER)[number]): void {
+  function updateCombat(dt: number, ch: RosterEntry): void {
     let activeBoss: Enemy | undefined;
     for (const e of state.enemies) {
       if (isBoss(e.type)) {
@@ -276,10 +276,10 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     const prevBossHp = activeBoss?.hp;
     const prevBossStage = activeBoss?.stage;
     const prevBossShields = activeBoss?.shields;
-    if (ch.weapon === 'laser' && !state.player.gptOrbCharge && state.player.laserTickCd <= dt) {
+    if (ch.isBeamActive?.(state.player) && state.player.laserTickCd <= dt) {
       reflectProjectiles(state, events, true);
     }
-    firePrimaryWeapon(state, events, dt);
+    ch.firePrimary(state, events, dt);
 
     for (let i = state.whales.length - 1; i >= 0; i--) {
       const wh = state.whales[i];
@@ -310,79 +310,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       if (wh.z < -24) state.whales.splice(i, 1);
     }
 
-    if (state.player.catDomainTimer > 0) {
-      state.player.catDomainTimer = Math.max(0, state.player.catDomainTimer - dt);
-      const elapsed = 4.5 - state.player.catDomainTimer;
-      if (elapsed <= 0.4) {
-        const ringR = (elapsed / 0.4) * 8.5;
-        for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
-          const eb = state.enemyBullets[i];
-          if (Math.abs(Math.hypot(eb.x - state.player.x, eb.z - state.player.z) - ringR) <= 1.2) {
-            spawnParticles(state, eb.x, 0.2, eb.z, '#ff7da8', 1, 4);
-            spawnParticles(state, eb.x, 0.2, eb.z, '#68dcff', 1, 4);
-            state.enemyBullets.splice(i, 1);
-          }
-        }
-      }
-      for (const e of state.enemies) {
-        if (Math.hypot(e.x - state.player.x, e.z - state.player.z) < 8.5) {
-          e.slowTimer = Math.max(e.slowTimer, 0.4);
-          if (e.slowTimer > 0 && e.weakenTimer > 0 && e.resonanceCd <= 0) {
-            triggerResonanceBurst(state, events, e);
-          }
-        }
-      }
-    }
-
-    if (state.player.gptOrbCharge > 0) {
-      const orbX = state.player.x;
-      const orbZ = state.player.z - 2.2;
-      let orbRadius = Math.min(2.6, 0.85 + state.player.gptOrbAbsorbed * 0.045);
-      for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
-        const eb = state.enemyBullets[i];
-        const dist = Math.hypot(orbX - eb.x, orbZ - eb.z);
-        if (dist < 20.0) {
-          const pullSpeed = 18 + (1 - dist / 20) * 8;
-          const l = dist || 1;
-          const targetVx = ((orbX - eb.x) / l) * pullSpeed;
-          const targetVz = ((orbZ - eb.z) / l) * pullSpeed;
-          const t = Math.min(1, dt * 10);
-          eb.vx += (targetVx - eb.vx) * t;
-          eb.vz += (targetVz - eb.vz) * t;
-          if (dist < orbRadius + 0.5) {
-            spawnParticles(state, eb.x, 0.25, eb.z, '#e8dcff', 2, 5);
-            state.enemyBullets.splice(i, 1);
-            state.player.gptOrbAbsorbed++;
-            orbRadius = Math.min(2.6, 0.85 + state.player.gptOrbAbsorbed * 0.045);
-          }
-        }
-      }
-      state.player.gptOrbCharge -= dt;
-      if (state.player.gptOrbCharge <= 0) {
-        state.player.gptOrbCharge = 0;
-        const dmg = Math.min(68, 16 + state.player.gptOrbAbsorbed * 1.4);
-        state.energyOrbs.push({
-          x: orbX,
-          z: orbZ,
-          vz: -28,
-          radius: orbRadius,
-          dmg,
-          hitSet: new Set(),
-        });
-        state.player.gptOrbAbsorbed = 0;
-        state.shake = Math.max(state.shake, 0.55);
-        events.onSfx('explode');
-        state.shockwaves.push({
-          x: orbX,
-          z: orbZ,
-          r: 0.8,
-          maxR: 6 + orbRadius * 2,
-          life: 0.42,
-          tint: [0.88, 0.78, 1.0],
-        });
-        spawnParticles(state, orbX, 0.3, orbZ, '#ede6ff', 16, 10);
-      }
-    }
+    ch.update?.(state, events, dt);
 
     for (let i = state.energyOrbs.length - 1; i >= 0; i--) {
       const orb = state.energyOrbs[i];
@@ -720,7 +648,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     const targetRoll = Math.max(-0.48, Math.min(0.48, -state.player.vx * 0.032));
     state.player.roll += (targetRoll - state.player.roll) * Math.min(1, dt * 12);
 
-    const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
+    const ch = getPilot(state.player.charIdx);
     if (ch.hasJetpack && Math.random() < 0.35) {
       spawnParticles(
         state,
@@ -749,8 +677,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       }
       if (Math.hypot(p.x - state.player.x, p.z - state.player.z) < 1.65) {
         if (p.kind === 'swap') {
-          const targetIdx = (p.startIdx + Math.floor(p.age / 1.45)) % ROSTER.length;
-          const target = ROSTER[targetIdx] ?? ROSTER[0];
+          const targetIdx = getTotemPilotIndex(p.startIdx, p.age);
+          const target = getPilot(targetIdx);
           if (targetIdx === state.player.charIdx) {
             state.player.skills = Math.min(5, state.player.skills + 1);
             state.player.overdrive = Math.max(state.player.overdrive, 3.0);
@@ -758,13 +686,11 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
             events.onSfx('pickup');
             events.onToast(`✦ 不死图腾 · ${target.label} 超频 + 技能充能！`);
           } else {
+            getPilot(state.player.charIdx).onExit?.(state);
             state.player.charIdx = targetIdx;
-            state.player.dragonBeam = 0;
-            state.player.catDomainTimer = 0;
-            state.player.gptOrbCharge = 0;
-            state.player.gptOrbAbsorbed = 0;
             events.onSfx('swap');
-            events.onToast(`✦ 不死图腾 · 切换：${target.label}（${target.skillName}）`);
+            const skillLabel = target.skill ? `（${target.skill.name}）` : '';
+            events.onToast(`✦ 不死图腾 · 切换：${target.label}${skillLabel}`);
           }
           spawnParticles(state, p.x, 0.3, p.z, target.tokenHex, 14, 7);
         } else if (p.kind === 'skill' || p.kind === 'nether_star') {

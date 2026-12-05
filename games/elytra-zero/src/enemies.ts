@@ -1,4 +1,5 @@
-import { BOSS_NAMES, getBiomeForWave, getLoop, isBoss, ROSTER, X_LIM } from './constants';
+import { BOSS_NAMES, getBiomeForWave, getLoop, isBoss, X_LIM } from './constants';
+import { pickRandomPilotIndex } from './roster';
 import type {
   BattleHazard,
   Enemy,
@@ -512,7 +513,7 @@ function handleDeath(state: SimulationState, events: SimulationEvents, e: Enemy,
   } else if (boss || (!e.owner && e.type !== 'tnt' && Math.random() < (e.ground ? 0.49 : 0.21))) {
     const roll = Math.random();
     state.pickups.push({
-      x: e.x, z: e.z, age: 0, startIdx: Math.floor(Math.random() * ROSTER.length),
+      x: e.x, z: e.z, age: 0, startIdx: pickRandomPilotIndex(),
       kind: roll < 0.56 ? 'swap' : roll < 0.83 ? 'skill' : 'heart',
     });
   }

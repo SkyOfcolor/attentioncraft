@@ -1,8 +1,7 @@
-import type { CharacterId } from '@shared/characters/types';
+import type { CharacterId, CharacterRig } from '@shared/characters/types';
+import type { BufferGeometry, Color } from 'three';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
-
-export type WeaponKind = 'crossbow' | 'spread' | 'cannon' | 'laser' | 'onigiri';
 
 export type SfxCue =
   | 'arrow'
@@ -91,21 +90,41 @@ export type PortalKind = 'nether' | 'night' | 'end' | 'rift' | 'dawn';
 
 export type RgbTuple = readonly [number, number, number];
 
+export type PilotUpdate = (state: SimulationState, events: SimulationEvents, dt: number) => void;
+
+export type PilotPreviewRig = Pick<CharacterRig, 'root' | 'updatePose' | 'dispose'>;
+
+interface PilotModel {
+  createFlyerGeometry(): BufferGeometry;
+  createPreviewRig(fogColor: Color): PilotPreviewRig;
+}
+
+interface PilotSkill {
+  readonly name: string;
+  readonly description: string;
+  readonly activate: (state: SimulationState, events: SimulationEvents) => void;
+  readonly canActivate?: (player: PlayerState) => boolean;
+}
+
 export interface RosterEntry {
-  readonly id: CharacterId;
+  readonly id: string;
+  readonly model: CharacterId | PilotModel;
+  readonly name: string;
   readonly label: string;
-  readonly skillName: string;
   readonly tokenHex: string;
   readonly tokenRgb: RgbTuple;
   readonly hasDragonWings: boolean;
   readonly hasJetpack?: boolean;
   readonly elytraTint?: RgbTuple;
-  readonly weapon: WeaponKind;
   readonly tagline: string;
   readonly gear: string;
   readonly weaponName: string;
   readonly weaponDesc: string;
-  readonly skillDesc: string;
+  readonly firePrimary: PilotUpdate;
+  readonly skill?: PilotSkill;
+  readonly update?: PilotUpdate;
+  readonly onExit?: (state: SimulationState) => void;
+  readonly isBeamActive?: (player: PlayerState) => boolean;
 }
 
 export interface BiomeSpec {

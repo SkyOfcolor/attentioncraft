@@ -6,7 +6,8 @@ import {
   type VoxelMaterialOptions,
   type VoxelShaderMaterial,
 } from '@shared/voxel/materials';
-import { BIOMES, getBiomeForWave, ROSTER } from './constants';
+import { BIOMES, getBiomeForWave } from './constants';
+import { getPilot, getTotemPilotIndex, ROSTER } from './roster';
 import { createBattleEffects } from './models/battle-effects';
 import { createRotationMobGeometries } from './models/rotation-mobs';
 import { createFlyerGeometries } from './models/flyers';
@@ -294,21 +295,23 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     depthWrite: false,
   });
 
-  const playerShadowMesh = new THREE.Mesh(flyerGeoms.Chiyo, playerShadowMat);
-  playerShadowMesh.rotation.order = 'YXZ';
-  scene.add(playerShadowMesh);
-
   const playerRoot = new THREE.Group();
   playerRoot.rotation.order = 'YXZ';
-  scene.add(playerRoot);
 
-  const pilotMeshes: THREE.Mesh[] = ROSTER.map((entry, idx) => {
-    const mesh = new THREE.Mesh(flyerGeoms[entry.id], playerBodyMat);
+  const customPilotGeometries = new Set<THREE.BufferGeometry>();
+  const pilotMeshes = ROSTER.map(({ model }, idx) => {
+    const geometry = typeof model === 'string' ? flyerGeoms[model] : model.createFlyerGeometry();
+    if (typeof model !== 'string') customPilotGeometries.add(geometry);
+    const mesh = new THREE.Mesh(geometry, playerBodyMat);
     mesh.rotation.order = 'YXZ';
     mesh.visible = idx === 0;
     playerRoot.add(mesh);
     return mesh;
   });
+
+  const playerShadowMesh = new THREE.Mesh(pilotMeshes[0].geometry, playerShadowMat);
+  playerShadowMesh.rotation.order = 'YXZ';
+  scene.add(playerShadowMesh, playerRoot);
 
   const gptWingLMesh = flyerGeoms.gptWingL
     ? new THREE.Mesh(flyerGeoms.gptWingL, playerBodyMat)
@@ -724,7 +727,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
 
     // 5. Active Player Character & Dragon-Roar Laser
     const chIdx = player.charIdx;
-    const ch = ROSTER[chIdx] ?? ROSTER[0];
+    const ch = getPilot(chIdx);
     const blinkHide = player.invuln > 0 && Math.floor(time * 18) % 2 === 0;
 
     playerRoot.visible = !blinkHide;
@@ -736,16 +739,16 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       playerRoot.rotation.set(-player.vz * 0.01, 0, player.roll);
       playerRoot.scale.setScalar(1.06);
 
-      const activeGeom = flyerGeoms[ch.id];
-      if (playerShadowMesh.geometry !== activeGeom) {
-        playerShadowMesh.geometry = activeGeom;
+      const activeMesh = pilotMeshes[chIdx] ?? pilotMeshes[0];
+      if (playerShadowMesh.geometry !== activeMesh.geometry) {
+        playerShadowMesh.geometry = activeMesh.geometry;
       }
       playerShadowMesh.position.set(player.x + 0.65, -2.2, player.z + 0.9);
       playerShadowMesh.rotation.set(0, 0, player.roll);
       playerShadowMesh.scale.set(0.94, 0.08, 0.94);
 
       for (let i = 0; i < pilotMeshes.length; i++) {
-        pilotMeshes[i].visible = i === chIdx;
+        pilotMeshes[i].visible = pilotMeshes[i] === activeMesh;
       }
 
       const useGptWings = Boolean(ch.hasDragonWings && gptWingLMesh && gptWingRMesh);
@@ -785,7 +788,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       }
     }
 
-    if (!blinkHide && state.phase === 'playing' && ch.weapon === 'laser' && player.gptOrbCharge <= 0) {
+    if (!blinkHide && state.phase === 'playing' && ch.isBeamActive?.(player)) {
       const isSuper = player.dragonBeam > 0;
       const pulse = 0.85 + Math.sin(time * 36) * 0.15;
       const outerW = (isSuper ? 3.8 : 1.15) * pulse;
@@ -1152,14 +1155,14 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       }
       const p = state.pickups[i];
       if (p.kind === 'swap') {
-        const targetIdx = (p.startIdx + Math.floor(p.age / 1.45)) % ROSTER.length;
+        const targetIdx = getTotemPilotIndex(p.startIdx, p.age);
         if (slot.mesh.geometry !== projGeoms.pickupTotem) {
           slot.mesh.geometry = projGeoms.pickupTotem;
         }
         slot.mesh.position.set(p.x, 0.35 + Math.sin(p.age * 6) * 0.2, p.z);
         slot.mesh.rotation.set(-0.35, p.age * 2.6, 0);
         slot.mesh.scale.setScalar(1.1);
-        srgbTupleToColor(ROSTER[targetIdx].tokenRgb, slot.mat.uniforms.uTint.value);
+        srgbTupleToColor(getPilot(targetIdx).tokenRgb, slot.mat.uniforms.uTint.value);
       } else {
         const geom = (p.kind === 'skill' || p.kind === 'nether_star') ? projGeoms.pickupSkill : projGeoms.pickupApple;
         if (slot.mesh.geometry !== geom) {
@@ -1250,6 +1253,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
 
   function dispose(): void {
     disposeGeometries(flyerGeoms);
+    for (const geometry of customPilotGeometries) geometry.dispose();
     disposeGeometries(projGeoms);
     disposeGeometries(mobGeoms);
     disposeGeometries(rotationMobs);

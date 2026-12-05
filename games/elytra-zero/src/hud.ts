@@ -1,4 +1,5 @@
-import { BOSS_NAMES, getBiomeForWave, isBoss, ROSTER } from './constants';
+import { BOSS_NAMES, getBiomeForWave, isBoss } from './constants';
+import { getPilot } from './roster';
 import type { SimulationState } from './types';
 
 export interface FlightHudElements {
@@ -43,7 +44,7 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
   let toastTimer = 0;
 
   function sync(state: SimulationState): void {
-    const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
+    const ch = getPilot(state.player.charIdx);
     const bm = getBiomeForWave(state.wave);
 
     if (scoreEl) scoreEl.textContent = String(state.score).padStart(6, '0');
@@ -55,7 +56,8 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
         '♡'.repeat(Math.max(0, state.player.maxHp - state.player.hp));
     }
     if (charEl) charEl.textContent = ch.label;
-    if (skillLabelEl) skillLabelEl.textContent = `${ch.skillName} ×${state.player.skills}`;
+    if (skillBtn) skillBtn.disabled = !ch.skill;
+    if (skillLabelEl) skillLabelEl.textContent = ch.skill ? `${ch.skill.name} ×${state.player.skills}` : '无符卡';
 
     const boss = state.enemies.find((e) => isBoss(e.type));
     if (bossBarEl && bossFillEl) {
