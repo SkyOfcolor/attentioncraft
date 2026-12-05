@@ -18,6 +18,14 @@ export interface ProjectileGeometries {
   shulkerOrb: THREE.BufferGeometry;
   claudeShot: THREE.BufferGeometry;
   claudeCreamShot: THREE.BufferGeometry;
+  fireball: THREE.BufferGeometry;
+  counterOrb: THREE.BufferGeometry;
+  witherSkull: THREE.BufferGeometry;
+  witherBlue: THREE.BufferGeometry;
+  plasmaShot: THREE.BufferGeometry;
+  creeperShot: THREE.BufferGeometry;
+  reflectedFireball: THREE.BufferGeometry;
+  reflectedCounter: THREE.BufferGeometry;
   pickupTotem: THREE.BufferGeometry;
   pickupSkill: THREE.BufferGeometry;
   pickupApple: THREE.BufferGeometry;
@@ -41,8 +49,29 @@ function createArrowGeometry(
   });
 }
 
+function createOrb(size: number, core: string, edge: string, spark: string): THREE.BufferGeometry {
+  return createVoxelGeometry((b) => {
+    b.boxCenter(0, 0, 0, size, size, size, core, 0.85);
+    b.boxCenter(0, 0, 0, size * 1.38, size * 0.55, size * 0.55, edge, 0.9);
+    b.boxCenter(0, 0, 0, size * 0.56, size * 0.57, size * 1.42, edge, 0.87);
+    b.boxCenter(0, size * 0.52, 0, size * 0.49, size * 0.16, size * 0.49, spark, 1);
+  });
+}
+
 export function createProjectileGeometries(): ProjectileGeometries {
   return {
+    fireball: createOrb(1.25, '#f35834', '#ff8b39', '#ffe282'),
+    counterOrb: createOrb(0.89, '#d384ff', '#ffdc75', '#ffffff'),
+    witherBlue: createOrb(0.55, '#618cc7', '#96ddff', '#edfaff'),
+    witherSkull: createVoxelGeometry((b) => {
+      b.boxCenter(0, 0.08, 0, 0.73, 0.67, 0.74, '#453651', 0.45);
+      b.boxCenter(0, -0.28, 0.09, 0.48, 0.21, 0.43, '#795880', 0.55);
+      b.boxCenter(0, 0.45, 0.03, 0.58, 0.15, 0.24, '#d3a4fc', 0.85);
+    }),
+    plasmaShot: createOrb(0.36, '#e848a8', '#ff82d0', '#ffd5ff'),
+    creeperShot: createOrb(0.39, '#4aaa47', '#93f45f', '#d6ffb4'),
+    reflectedFireball: createOrb(1.13, '#fff27e', '#76f3dd', '#ffffff'),
+    reflectedCounter: createOrb(0.95, '#fff4bf', '#78ffe1', '#ffffff'),
     arrowGold: createArrowGeometry('#ffe26a'),
     arrowRose: createArrowGeometry('#ff7da8'),
     arrowSky: createArrowGeometry('#68dcff'),

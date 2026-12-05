@@ -1,4 +1,4 @@
-import { hexToSrgbTuple, ROSTER } from './constants';
+import { BEST_KEY, hexToSrgbTuple, ROSTER } from './constants';
 import type { Enemy, SimulationEvents, SimulationState } from './types';
 
 export function spawnParticles(
@@ -33,8 +33,21 @@ export function spawnParticles(
   }
 }
 
+export function awardScore(state: SimulationState, score: number): void {
+  state.score += score;
+  if (state.score <= state.bestScore) return;
+  state.bestScore = state.score;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(BEST_KEY, String(state.bestScore));
+  } catch {
+    // Ignore storage quota or privacy-mode errors.
+  }
+}
+
 export function applyEnemyDamage(enemy: Enemy, baseDmg: number): number {
-  const dealt = baseDmg * (enemy.weakenTimer > 0 ? 1.35 : 1.0);
+  if (enemy.shields > 0 || (enemy.type === 'boss_flagship' && enemy.stun > 0)) return 0;
+  const armor = enemy.type === 'boss_wither' && enemy.stage === 2 ? 0.72 : 1;
+  const dealt = baseDmg * armor * (enemy.weakenTimer > 0 ? 1.35 : 1.0);
   enemy.hp -= dealt;
   return dealt;
 }

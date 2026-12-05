@@ -1,4 +1,4 @@
-import { getBiomeForWave, ROSTER } from './constants';
+import { BOSS_NAMES, getBiomeForWave, isBoss, ROSTER } from './constants';
 import type { SimulationState } from './types';
 
 export interface FlightHudElements {
@@ -6,7 +6,6 @@ export interface FlightHudElements {
   readonly startBtn: HTMLButtonElement | null;
   readonly muteBtn: HTMLButtonElement | null;
   readonly skillBtn: HTMLButtonElement | null;
-  readonly leadBtn: HTMLButtonElement | null;
   readonly fullscreenBtn: HTMLButtonElement | null;
 }
 
@@ -28,7 +27,6 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
   const waveEl = root.querySelector<HTMLElement>('[data-flight-wave]');
   const heartsEl = root.querySelector<HTMLElement>('[data-flight-hearts]');
   const charEl = root.querySelector<HTMLElement>('[data-flight-char]');
-  const leadBtn = root.querySelector<HTMLButtonElement>('[data-flight-lead]');
   const skillBtn = root.querySelector<HTMLButtonElement>('[data-flight-skill]');
   const skillLabelEl = root.querySelector<HTMLElement>('[data-flight-skill-label]');
   const muteBtn = root.querySelector<HTMLButtonElement>('[data-flight-mute]');
@@ -59,19 +57,16 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
     if (charEl) charEl.textContent = ch.label;
     if (skillLabelEl) skillLabelEl.textContent = `${ch.skillName} ×${state.player.skills}`;
 
-    const boss = state.enemies.find(
-      (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
-    );
+    const boss = state.enemies.find((e) => isBoss(e.type));
     if (bossBarEl && bossFillEl) {
       if (boss) {
         bossBarEl.hidden = false;
         const pct = boss.maxHp > 0 ? Math.max(0, (boss.hp / boss.maxHp) * 100) : 0;
         bossFillEl.style.width = `${pct}%`;
-        if (bossNameEl) {
-          bossNameEl.textContent =
-            boss.type === 'boss_claude'
-              ? `CLAUDE · 琥珀星芒魔女 · W${state.wave}`
-              : `ENDER DREADNOUGHT · 末影龙母舰 · W${state.wave}`;
+        if (bossNameEl && isBoss(boss.type)) {
+          const detail = boss.shields > 0 ? ` · 护盾 ${boss.shields}` :
+            (boss.type === 'boss_flagship' || boss.type === 'boss_wither') && boss.stage === 2 ? ' · 第二阶段' : '';
+          bossNameEl.textContent = `${BOSS_NAMES[boss.type]} · W${state.wave}${detail}`;
         }
       } else {
         bossBarEl.hidden = true;
@@ -131,7 +126,6 @@ export function createFlightHud(root: ParentNode = document): FlightHud {
       startBtn,
       muteBtn,
       skillBtn,
-      leadBtn,
       fullscreenBtn,
     },
     sync,

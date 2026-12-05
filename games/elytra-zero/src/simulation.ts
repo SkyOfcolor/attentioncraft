@@ -1,18 +1,24 @@
 import {
+  inAirflow,
   BEST_KEY,
   BIOMES,
   getBiomeForWave,
+  getLoop,
+  hexToSrgbTuple,
+  isBoss,
+  PORTAL_COLORS,
   PORTAL_LABELS,
-  resolvePortalKind,
   ROSTER,
   X_LIM,
   Z_BOT,
   Z_TOP,
 } from './constants';
-import { spawnEnemy, updateEnemiesAndCollisions } from './enemies';
-import type { SimulationEvents, SimulationInput, SimulationState } from './types';
+import { reflectProjectiles, updateBattleHazards, updateHostileProjectiles } from './battle';
+import { spawnFormation, updateEnemiesAndCollisions } from './enemies';
+import type { Enemy, SimulationEvents, SimulationInput, SimulationState } from './types';
 import {
   applyEnemyDamage,
+  awardScore,
   detonateOnigiri,
   firePrimaryWeapon,
   spawnParticles,
@@ -26,8 +32,11 @@ export interface ElytraSimulation {
   togglePause(): void;
   resumeGame(): void;
   triggerSkill(): void;
-  cyclePilot(silent?: boolean): void;
   update(dt: number, input: SimulationInput): void;
+}
+
+function pickRandomCharIdx(): number {
+  return Math.floor(Math.random() * ROSTER.length);
 }
 
 function readBestScore(): number {
@@ -41,35 +50,25 @@ function readBestScore(): number {
   return 0;
 }
 
-function saveBestScore(bestScore: number): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(BEST_KEY, String(bestScore));
-    }
-  } catch {
-    // Ignore storage quota or privacy-mode errors
-  }
-}
-
 export function createElytraSimulation(events: SimulationEvents): ElytraSimulation {
   const state: SimulationState = {
     phase: 'title',
     score: 0,
     bestScore: readBestScore(),
     wave: 1,
-    waveKills: 0,
-    waveQuota: 10,
+    formationsSpawned: 0,
     spawnTimer: 0,
     shake: 0,
     time: 0,
-    lastBiomeIdx: 0,
+    blackHoleBlend: 0,
+    portalCharge: 0,
     visualBiomeIdx: 0,
     surfaceScroll: 0,
     portal: null,
     curSky: [BIOMES[0].sky[0], BIOMES[0].sky[1], BIOMES[0].sky[2]],
     curFog: [BIOMES[0].fog[0], BIOMES[0].fog[1], BIOMES[0].fog[2]],
     player: {
-      charIdx: 0,
+      charIdx: pickRandomCharIdx(),
       x: 0,
       z: 7.5,
       vx: 0,
@@ -96,13 +95,14 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     whales: [],
     jets: [],
     beams: [],
+    hazards: [],
     energyOrbs: [],
     clouds: [],
     islands: [],
   };
 
   function initScenery(): void {
-    const bm = getBiomeForWave(state.wave);
+    const bm = BIOMES[state.visualBiomeIdx];
     state.clouds = [];
     for (let i = 0; i < 10; i++) {
       state.clouds.push({
@@ -129,10 +129,10 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
   function resetGame(): void {
     state.score = 0;
     state.wave = 1;
-    state.waveKills = 0;
-    state.waveQuota = 9;
+    state.formationsSpawned = 0;
     state.spawnTimer = 0.6;
     state.shake = 0;
+    state.player.charIdx = pickRandomCharIdx();
     state.player.x = 0;
     state.player.z = 7.5;
     state.player.vx = 0;
@@ -157,8 +157,10 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.whales = [];
     state.jets = [];
     state.beams = [];
+    state.hazards = [];
     state.energyOrbs = [];
-    state.lastBiomeIdx = 0;
+    state.blackHoleBlend = 0;
+    state.portalCharge = 0;
     state.visualBiomeIdx = 0;
     state.surfaceScroll = 0;
     state.portal = null;
@@ -172,7 +174,8 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     state.phase = 'playing';
     events.onHideOverlay();
     events.onHudDirty();
-    events.onToast('✦ 进入维度：主世界海域');
+    const lead = ROSTER[state.player.charIdx] ?? ROSTER[0];
+    events.onToast(`✦ 随机出战：${lead.label} · 进入主世界白天`);
   }
 
   function togglePause(): void {
@@ -192,20 +195,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
   }
 
   function triggerSkill(): void {
-    triggerPlayerSkill(state, events);
-  }
-
-  function cyclePilot(silent = false): void {
-    state.player.charIdx = (state.player.charIdx + 1) % ROSTER.length;
-    state.player.dragonBeam = 0;
-    state.player.catDomainTimer = 0;
-    state.player.gptOrbCharge = 0;
-    state.player.gptOrbAbsorbed = 0;
-    if (!silent) {
-      const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
-      events.onToast(`切换出战：${ch.label}`);
-    }
-    events.onHudDirty();
+    if (!state.portal || state.portal.passed) triggerPlayerSkill(state, events);
   }
 
   function damagePlayer(): void {
@@ -225,173 +215,70 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     events.onHudDirty();
   }
 
-  function update(dt: number, input: SimulationInput): void {
-    state.time += dt;
+  function beginPortal(): void {
+    const kind = getBiomeForWave(state.wave).portalKind;
+    const toBiomeIdx = (state.visualBiomeIdx + 1) % BIOMES.length;
+    state.portal = { kind, toBiomeIdx, z: -23, vz: 19, passed: false };
+    state.enemies.length = 0;
+    state.beams.length = 0;
+    state.hazards.length = 0;
+    state.player.invuln = Math.max(state.player.invuln, 2.25);
+    events.onToast(`✦ 前方出现 ${PORTAL_LABELS[kind]} → ${BIOMES[toBiomeIdx].name}`);
+    events.onHudDirty();
+  }
 
-    const bm = getBiomeForWave(state.wave);
-    const bmIdx = Math.floor((Math.max(1, state.wave) - 1) / 3) % BIOMES.length;
-    if (state.phase === 'playing' && bmIdx !== state.lastBiomeIdx) {
-      const prevIdx = state.lastBiomeIdx;
-      state.lastBiomeIdx = bmIdx;
-      const kind = resolvePortalKind(BIOMES[prevIdx].id, BIOMES[bmIdx].id);
-      state.portal = {
-        kind,
-        fromBiomeIdx: prevIdx,
-        toBiomeIdx: bmIdx,
-        z: -26,
-        vz: 22,
-        passed: false,
-      };
-      events.onToast(`✦ 前方出现 ${PORTAL_LABELS[kind]} → ${BIOMES[bmIdx].name}`);
+  function updatePortal(dt: number): void {
+    const portal = state.portal;
+    if (!portal) return;
+    portal.z += portal.vz * dt;
+    if (!portal.passed && portal.z >= state.player.z) {
+      const count = state.enemyBullets.length;
+      const prevSkills = state.player.skills;
+      portal.passed = true;
+      awardScore(state, count * 30);
+      if (count > 0) {
+        state.portalCharge += Math.min(1, 0.45 + count * 0.035);
+        if (state.portalCharge >= 1) {
+          state.player.skills = Math.min(5, state.player.skills + 1);
+          state.portalCharge -= 1;
+        }
+      }
+      state.enemyBullets.length = 0;
+      state.bullets.length = 0;
+      state.visualBiomeIdx = portal.toBiomeIdx;
+      state.wave++;
+      state.formationsSpawned = 0;
+      state.spawnTimer = 1.35;
+      state.shake = Math.max(state.shake, 0.38);
+      initScenery();
+
+      const color = PORTAL_COLORS[portal.kind];
+      const { x, z } = state.player;
+      state.shockwaves.push({ x, z, r: 1, maxR: 16, life: 0.5, tint: hexToSrgbTuple(color) });
+      spawnParticles(state, x, 0.3, z, color, 20, 11);
+      events.onSfx('swap');
+      const charge = state.player.skills > prevSkills ? ' · 技能充能 +1' : '';
+      const bonus = count ? ` · 消弹 +${count * 30} 分${charge}` : '';
+      events.onToast(`✦ 穿越${PORTAL_LABELS[portal.kind]} · 进入${BIOMES[portal.toBiomeIdx].name}${bonus}`);
       events.onHudDirty();
     }
-    const visualBm = BIOMES[state.visualBiomeIdx] ?? bm;
-    const lerpT = Math.min(1, dt * (state.portal?.passed ? 3.2 : 1.6));
-    for (let k = 0; k < 3; k++) {
-      state.curSky[k] += (visualBm.sky[k] - state.curSky[k]) * lerpT;
-      state.curFog[k] += (visualBm.fog[k] - state.curFog[k]) * lerpT;
-    }
+    if (portal.z > 24) state.portal = null;
+  }
 
-    state.surfaceScroll += 3.1 * dt;
-
-    for (const c of state.clouds) {
-      c.z += c.speed * dt;
-      if (c.z > 24) {
-        c.z = -28;
-        c.x = (Math.random() - 0.5) * 32;
+  function updateCombat(dt: number, ch: (typeof ROSTER)[number]): void {
+    let activeBoss: Enemy | undefined;
+    for (const e of state.enemies) {
+      if (isBoss(e.type)) {
+        activeBoss = e;
+        break;
       }
     }
-    for (const isl of state.islands) {
-      isl.z += 3.1 * dt;
-      if (isl.z > 26) {
-        isl.z = -34;
-        isl.x = (Math.random() < 0.5 ? -1 : 1) * (4.5 + Math.random() * 10.5);
-        isl.y = visualBm.groundY - Math.random() * 2.5;
-        isl.kind = visualBm.terrains[Math.floor(Math.random() * visualBm.terrains.length)];
-      }
+    const prevBossHp = activeBoss?.hp;
+    const prevBossStage = activeBoss?.stage;
+    const prevBossShields = activeBoss?.shields;
+    if (ch.weapon === 'laser' && !state.player.gptOrbCharge && state.player.laserTickCd <= dt) {
+      reflectProjectiles(state, events, true);
     }
-
-    if (state.phase !== 'playing') {
-      state.player.x = Math.sin(state.time * 0.9) * 2.2;
-      state.player.z = 7.2 + Math.cos(state.time * 1.1) * 0.6;
-      state.player.roll = -Math.cos(state.time * 0.9) * 0.25;
-      return;
-    }
-
-    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 1.6);
-    if (state.player.invuln > 0) state.player.invuln = Math.max(0, state.player.invuln - dt);
-    if (state.player.overdrive > 0) {
-      state.player.overdrive = Math.max(0, state.player.overdrive - dt);
-    }
-    if (state.player.dragonBeam > 0) {
-      state.player.dragonBeam = Math.max(0, state.player.dragonBeam - dt);
-    }
-
-    if (state.portal) {
-      const portal = state.portal;
-      portal.z += portal.vz * dt;
-      if (!portal.passed && portal.z >= state.player.z) {
-        portal.passed = true;
-        state.visualBiomeIdx = portal.toBiomeIdx;
-        state.shake = Math.max(state.shake, 0.38);
-        events.onSfx('swap');
-        events.onToast(
-          `✦ 穿越${PORTAL_LABELS[portal.kind]} · 进入${BIOMES[portal.toBiomeIdx].name}`,
-        );
-        const nextBm = BIOMES[state.visualBiomeIdx] ?? bm;
-        if (portal.kind === 'nether') {
-          state.shockwaves.push({
-            x: state.player.x,
-            z: state.player.z,
-            r: 1,
-            maxR: 16,
-            life: 0.5,
-            tint: [0.72, 0.32, 1.0],
-          });
-          spawnParticles(state, state.player.x, 0.3, state.player.z, '#c06cff', 20, 11);
-        } else if (portal.kind === 'aether') {
-          state.shockwaves.push({
-            x: state.player.x,
-            z: state.player.z,
-            r: 1,
-            maxR: 16,
-            life: 0.5,
-            tint: [0.45, 0.85, 1.0],
-          });
-          spawnParticles(state, state.player.x, 0.3, state.player.z, '#7ce8ff', 14, 11);
-          spawnParticles(state, state.player.x, 0.3, state.player.z, '#ffe066', 6, 10);
-        } else {
-          state.shockwaves.push({
-            x: state.player.x,
-            z: state.player.z,
-            r: 1,
-            maxR: 16,
-            life: 0.5,
-            tint: [0.35, 0.95, 0.72],
-          });
-          spawnParticles(state, state.player.x, 0.3, state.player.z, '#4effb8', 20, 11);
-        }
-        for (const isl of state.islands) {
-          if (isl.z < state.player.z - 2) {
-            isl.y = nextBm.groundY - Math.random() * 2.5;
-            isl.kind = nextBm.terrains[Math.floor(Math.random() * nextBm.terrains.length)];
-          }
-        }
-      }
-      if (portal.z > 22) {
-        state.portal = null;
-      }
-    }
-
-    const mx = input.moveX;
-    const mz = input.moveZ;
-    const speed = state.player.overdrive > 0 ? 19.5 : 15.5;
-    if (mx !== 0 || mz !== 0) {
-      const len = Math.hypot(mx, mz);
-      const scale = len > 1 ? 1 / len : 1;
-      state.player.vx = mx * scale * speed;
-      state.player.vz = mz * scale * speed;
-      state.player.x = Math.max(-X_LIM, Math.min(X_LIM, state.player.x + state.player.vx * dt));
-      state.player.z = Math.max(Z_TOP, Math.min(Z_BOT, state.player.z + state.player.vz * dt));
-    } else if (input.pointerActive) {
-      const dx = input.pointerX - state.player.x;
-      const dz = input.pointerZ - state.player.z;
-      state.player.vx = dx * 12;
-      state.player.vz = dz * 12;
-      state.player.x = Math.max(
-        -X_LIM,
-        Math.min(X_LIM, state.player.x + dx * Math.min(1, dt * 14)),
-      );
-      state.player.z = Math.max(
-        Z_TOP,
-        Math.min(Z_BOT, state.player.z + dz * Math.min(1, dt * 14)),
-      );
-    } else {
-      state.player.vx *= 0.8;
-      state.player.vz *= 0.8;
-    }
-
-    const targetRoll = Math.max(-0.48, Math.min(0.48, -state.player.vx * 0.032));
-    state.player.roll += (targetRoll - state.player.roll) * Math.min(1, dt * 12);
-
-    const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
-    if (ch.hasJetpack && Math.random() < 0.35) {
-      spawnParticles(
-        state,
-        state.player.x + (Math.random() < 0.5 ? -0.45 : 0.45),
-        0.15,
-        state.player.z + 1.3,
-        '#6ceaff',
-        1,
-        3,
-      );
-    }
-
-    const activeBoss = state.enemies.find(
-      (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
-    );
-    const prevBossHp = activeBoss ? activeBoss.hp : -1;
-
     firePrimaryWeapon(state, events, dt);
 
     for (let i = state.whales.length - 1; i >= 0; i--) {
@@ -594,13 +481,12 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       if (beam.age >= beam.warn + beam.active) state.beams.splice(i, 1);
     }
 
-    const hasBoss = state.enemies.some(
-      (e) => e.type === 'boss_dragon' || e.type === 'boss_claude',
-    );
+    const bossWave = state.wave % 3 === 0;
+    const formationCount = bossWave ? 1 : (state.wave % 3 === 1 ? 8 : 11) + Math.min(3, getLoop(state.wave));
     state.spawnTimer -= dt;
-    if (state.spawnTimer <= 0 && (!hasBoss || state.enemies.length < 2)) {
-      spawnEnemy(state, events);
-      state.spawnTimer = hasBoss ? 3.2 : Math.max(0.45, 1.25 - state.wave * 0.06);
+    if (state.spawnTimer <= 0 && state.formationsSpawned < formationCount) {
+      spawnFormation(state, events);
+      state.spawnTimer = Math.max(0.8, (state.wave % 3 === 1 ? 1.65 : 1.27) - getLoop(state.wave) * 0.09);
     }
 
     for (let i = state.bullets.length - 1; i >= 0; i--) {
@@ -619,6 +505,13 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
           state.bullets.splice(i, 1);
           continue;
         }
+      }
+      if (b.reflectionTarget && b.reflectionTarget.hp > 0 && b.reflectionTarget.z <= 17) {
+        const dx = b.reflectionTarget.x - b.x;
+        const dz = b.reflectionTarget.z - b.z;
+        const d = Math.hypot(dx, dz) || 1;
+        b.vx = dx / d * 22;
+        b.vz = dz / d * 22;
       }
       if (b.homing && state.enemies.length > 0) {
         let best = state.enemies[0];
@@ -673,7 +566,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       if (b.sliceEnemyBullets) {
         for (let j = state.enemyBullets.length - 1; j >= 0; j--) {
           const eb = state.enemyBullets[j];
-          if (Math.hypot(eb.x - b.x, eb.z - b.z) < 1.0) {
+          if (!eb.reflectable && Math.hypot(eb.x - b.x, eb.z - b.z) < 1.0) {
             spawnParticles(state, eb.x, 0.2, eb.z, '#ffe26a', 2, 4);
             state.enemyBullets.splice(j, 1);
           }
@@ -717,44 +610,143 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
       }
     }
 
-    for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
-      const eb = state.enemyBullets[i];
-      const ebDt =
-        state.player.catDomainTimer > 0 &&
-        Math.hypot(eb.x - state.player.x, eb.z - state.player.z) < 8.5
-          ? dt * 0.3
-          : dt;
-      if (eb.homing && eb.homeTime !== undefined && eb.homeTime > 0) {
-        eb.homeTime -= ebDt;
-        const dx = state.player.x - eb.x;
-        const dz = state.player.z - eb.z;
-        const l = Math.hypot(dx, dz) || 1;
-        eb.vx += ((dx / l) * 6.5 - eb.vx) * Math.min(1, ebDt * 1.8);
-        eb.vz += ((dz / l) * 6.5 - eb.vz) * Math.min(1, ebDt * 1.8);
+    reflectProjectiles(state, events, false, dt);
+    const bossDefeated = updateEnemiesAndCollisions(state, events, dt, damagePlayer);
+    if (bossDefeated && state.phase === 'playing') {
+      beginPortal();
+    } else {
+      updateHostileProjectiles(state, dt, damagePlayer);
+      updateBattleHazards(state, dt, damagePlayer);
+      if (!bossWave && state.formationsSpawned >= formationCount && state.enemies.length === 0 &&
+        state.phase === 'playing') {
+        state.wave++;
+        state.formationsSpawned = 0;
+        state.spawnTimer = 0.85;
+        events.onHudDirty();
       }
-      eb.x += eb.vx * ebDt;
-      eb.z += eb.vz * ebDt;
-      if (
-        Math.hypot(eb.x - state.player.x, eb.z - state.player.z) < 0.72 &&
-        state.player.invuln <= 0
-      ) {
-        state.enemyBullets.splice(i, 1);
-        damagePlayer();
-        continue;
-      }
-      if (eb.z < -20 || eb.z > 18 || Math.abs(eb.x) > 16) state.enemyBullets.splice(i, 1);
     }
 
-    updateEnemiesAndCollisions(state, events, dt, damagePlayer);
-
-    if (activeBoss && activeBoss.hp !== prevBossHp) {
+    if (activeBoss && (activeBoss.hp !== prevBossHp || activeBoss.stage !== prevBossStage ||
+      activeBoss.shields !== prevBossShields)) {
       events.onHudDirty();
     }
+  }
+
+  function update(dt: number, input: SimulationInput): void {
+    if (state.phase === 'paused') return;
+    state.time += dt;
+
+    const visualBm = BIOMES[state.visualBiomeIdx];
+    const blackHole = visualBm.id === 'shattered' && state.wave % 3 === 0 && state.formationsSpawned > 0;
+    state.blackHoleBlend += (Number(blackHole) - state.blackHoleBlend) * Math.min(1, dt * 1.65);
+    const lerpT = Math.min(1, dt * (state.portal?.passed ? 3.2 : 1.6));
+    for (let k = 0; k < 3; k++) {
+      state.curSky[k] += (visualBm.sky[k] - state.curSky[k]) * lerpT;
+      state.curFog[k] += (visualBm.fog[k] - state.curFog[k]) * lerpT;
+    }
+
+    state.surfaceScroll += 3.1 * dt;
+
+    for (const c of state.clouds) {
+      c.z += c.speed * dt;
+      if (c.z > 24) {
+        c.z = -28;
+        c.x = (Math.random() - 0.5) * 32;
+      }
+    }
+    for (const isl of state.islands) {
+      isl.z += 3.1 * dt;
+      if (isl.z > 26) {
+        isl.z = -34;
+        isl.x = (Math.random() < 0.5 ? -1 : 1) * (4.5 + Math.random() * 10.5);
+        isl.y = visualBm.groundY - Math.random() * 2.5;
+        isl.kind = visualBm.terrains[Math.floor(Math.random() * visualBm.terrains.length)];
+      }
+    }
+
+    if (state.phase !== 'playing') {
+      state.player.x = Math.sin(state.time * 0.9) * 2.2;
+      state.player.z = 7.2 + Math.cos(state.time * 1.1) * 0.6;
+      state.player.roll = -Math.cos(state.time * 0.9) * 0.25;
+      return;
+    }
+
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 1.6);
+    if (state.player.invuln > 0) state.player.invuln = Math.max(0, state.player.invuln - dt);
+    if (state.player.overdrive > 0) {
+      state.player.overdrive = Math.max(0, state.player.overdrive - dt);
+    }
+    if (state.player.dragonBeam > 0) {
+      state.player.dragonBeam = Math.max(0, state.player.dragonBeam - dt);
+    }
+
+    const mx = input.moveX;
+    const mz = input.moveZ;
+    const movingForward = mx !== 0 || mz !== 0 ? mz < 0 : input.pointerActive && input.pointerZ < state.player.z;
+    const moveBoost = movingForward && visualBm.id === 'shattered' && state.blackHoleBlend < 0.5 &&
+      inAirflow(state.player.x, state.player.z) ? 1.35 : 1;
+    const speed = (state.player.overdrive > 0 ? 19.5 : 15.5) * moveBoost;
+    if (mx !== 0 || mz !== 0) {
+      const len = Math.hypot(mx, mz);
+      const scale = len > 1 ? 1 / len : 1;
+      state.player.vx = mx * scale * speed;
+      state.player.vz = mz * scale * speed;
+      state.player.x = Math.max(-X_LIM, Math.min(X_LIM, state.player.x + state.player.vx * dt));
+      state.player.z = Math.max(Z_TOP, Math.min(Z_BOT, state.player.z + state.player.vz * dt));
+    } else if (input.pointerActive) {
+      const dx = input.pointerX - state.player.x;
+      const dz = input.pointerZ - state.player.z;
+      state.player.vx = dx * 12;
+      state.player.vz = dz * 12;
+      state.player.x = Math.max(
+        -X_LIM,
+        Math.min(X_LIM, state.player.x + dx * Math.min(1, dt * 14 * moveBoost)),
+      );
+      state.player.z = Math.max(
+        Z_TOP,
+        Math.min(Z_BOT, state.player.z + dz * Math.min(1, dt * 14 * moveBoost)),
+      );
+    } else {
+      state.player.vx *= 0.8;
+      state.player.vz *= 0.8;
+    }
+
+    if (state.portal && !state.portal.passed && state.portal.z > state.player.z - 7) {
+      state.player.x *= Math.max(0, 1 - dt * 2.7);
+    }
+    updatePortal(dt);
+    const enteringPortal = state.portal !== null && !state.portal.passed;
+
+    const targetRoll = Math.max(-0.48, Math.min(0.48, -state.player.vx * 0.032));
+    state.player.roll += (targetRoll - state.player.roll) * Math.min(1, dt * 12);
+
+    const ch = ROSTER[state.player.charIdx] ?? ROSTER[0];
+    if (ch.hasJetpack && Math.random() < 0.35) {
+      spawnParticles(
+        state,
+        state.player.x + (Math.random() < 0.5 ? -0.45 : 0.45),
+        0.15,
+        state.player.z + 1.3,
+        '#6ceaff',
+        1,
+        3,
+      );
+    }
+
+    if (!enteringPortal) updateCombat(dt, ch);
 
     for (let i = state.pickups.length - 1; i >= 0; i--) {
       const p = state.pickups[i];
       p.age += dt;
-      p.z += 3.8 * dt;
+      p.z += (p.bossSupply ? 6.2 : 3.8) * dt;
+      if (p.bossSupply && Math.hypot(p.x - state.player.x, p.z - state.player.z) < 5.2) {
+        p.x += (state.player.x - p.x) * Math.min(1, dt * 2.7);
+      }
+      if (p.kind === 'nether_star') {
+        const t = Math.min(1, dt * 2.1);
+        p.x += (state.player.x - p.x) * t;
+        p.z += (state.player.z - p.z) * t;
+      }
       if (Math.hypot(p.x - state.player.x, p.z - state.player.z) < 1.65) {
         if (p.kind === 'swap') {
           const targetIdx = (p.startIdx + Math.floor(p.age / 1.45)) % ROSTER.length;
@@ -762,11 +754,7 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
           if (targetIdx === state.player.charIdx) {
             state.player.skills = Math.min(5, state.player.skills + 1);
             state.player.overdrive = Math.max(state.player.overdrive, 3.0);
-            state.score += 200;
-            if (state.score > state.bestScore) {
-              state.bestScore = state.score;
-              saveBestScore(state.bestScore);
-            }
+            awardScore(state, 200);
             events.onSfx('pickup');
             events.onToast(`✦ 不死图腾 · ${target.label} 超频 + 技能充能！`);
           } else {
@@ -779,10 +767,11 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
             events.onToast(`✦ 不死图腾 · 切换：${target.label}（${target.skillName}）`);
           }
           spawnParticles(state, p.x, 0.3, p.z, target.tokenHex, 14, 7);
-        } else if (p.kind === 'skill') {
+        } else if (p.kind === 'skill' || p.kind === 'nether_star') {
           events.onSfx('pickup');
           state.player.skills = Math.min(5, state.player.skills + 1);
-          events.onToast('✦ 下界之星 · 技能充能 +1');
+          if (p.kind === 'nether_star') awardScore(state, 850);
+          events.onToast(p.kind === 'nether_star' ? '✦ 凋零的下界之星 · +850 分 · 技能充能 +1' : '✦ 下界之星 · 技能充能 +1');
         } else if (p.kind === 'heart') {
           events.onSfx('pickup');
           state.player.hp = Math.min(state.player.maxHp, state.player.hp + 1);
@@ -823,7 +812,6 @@ export function createElytraSimulation(events: SimulationEvents): ElytraSimulati
     togglePause,
     resumeGame,
     triggerSkill,
-    cyclePilot,
     update,
   };
 }

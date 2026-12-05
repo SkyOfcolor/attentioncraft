@@ -50,3 +50,9 @@ After verifying the built `dist/` bundle sizes and preview on `http://localhost:
 git add -A
 git commit -m "feat: migrate AttentionCraft to Vite + TypeScript + Three.js MPA"
 ```
+
+## Elytra Zero five-map rotation
+
+The rotation now runs through Overworld Day, Nether, Overworld Night, End and Shattered Worlds. Each map uses its own formation and Boss pool. Defeating a Boss opens the route to the next map, and crossing the portal converts remaining hostile shots into score and skill charge.
+
+The production build and bundled gameplay checks passed. The simulation completed the first loop and reached the second flagship at W18 with test-only player invulnerability. Targeted checks covered reflection, shield breaks, detonation chains and flagship revival. The Three.js scene check exercised all biomes and portal variants with a stub renderer. Sandbox restrictions prevented the HTTP server from binding and Chromium from starting, so actual WebGL rendering remains unverified.

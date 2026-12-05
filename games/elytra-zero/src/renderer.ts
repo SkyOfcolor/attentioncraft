@@ -7,10 +7,13 @@ import {
   type VoxelShaderMaterial,
 } from '@shared/voxel/materials';
 import { BIOMES, getBiomeForWave, ROSTER } from './constants';
+import { createBattleEffects } from './models/battle-effects';
+import { createRotationMobGeometries } from './models/rotation-mobs';
 import { createFlyerGeometries } from './models/flyers';
 import { createMobGeometries } from './models/mobs';
 import { createProjectileGeometries, disposeGeometries } from './models/projectiles';
 import { createSceneryGeometries } from './models/scenery';
+import { createShatteredScenery } from './shattered-scenery';
 import type {
   EnemyBulletMeshId,
   PlayerBulletMeshId,
@@ -60,6 +63,8 @@ const PLAYER_BULLET_IDS: readonly PlayerBulletMeshId[] = [
   'guidedMissile',
   'onigiri',
   'riceShard',
+  'reflectedFireball',
+  'reflectedCounter',
 ];
 
 const ENEMY_BULLET_IDS: readonly EnemyBulletMeshId[] = [
@@ -69,6 +74,12 @@ const ENEMY_BULLET_IDS: readonly EnemyBulletMeshId[] = [
   'shulkerOrb',
   'claudeShot',
   'claudeCreamShot',
+  'fireball',
+  'counterOrb',
+  'witherSkull',
+  'witherBlue',
+  'plasmaShot',
+  'creeperShot',
 ];
 
 // Reusable module-scoped scratch objects to keep render() zero-allocation.
@@ -105,6 +116,7 @@ interface EnemySlot {
   primary: THREE.Mesh;
   auxA: THREE.Mesh;
   auxB: THREE.Mesh;
+  detail: THREE.Mesh;
   mat: VoxelShaderMaterial;
   auxMat: VoxelShaderMaterial;
 }
@@ -173,7 +185,17 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   const flyerGeoms = createFlyerGeometries();
   const projGeoms = createProjectileGeometries();
   const mobGeoms = createMobGeometries();
+  const rotationMobs = createRotationMobGeometries();
+  const groundWeapons = {
+    illager_tower: rotationMobs.illagerTowerCrossbow,
+    tnt_catapult: rotationMobs.tntCatapultArm,
+    wither_catapult: rotationMobs.witherCatapultArm,
+    creeper_launcher: rotationMobs.creeperLauncherArm,
+    amber_obelisk: rotationMobs.amberObeliskCrystal,
+  };
+  const battleEffects = createBattleEffects(scene);
   const sceneryGeoms = createSceneryGeometries();
+  const shatteredScenery = createShatteredScenery(scene);
 
   const surfaceMat = trackMat();
   const surfacePool: THREE.Mesh[] = [];
@@ -186,6 +208,13 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
 
   const portalFrameMat = trackMat();
   const portalCoreMat = trackMat({ transparent: true, depthWrite: false, opacity: 0.78 });
+  const portalStyles = {
+    nether: { frame: sceneryGeoms.portalNetherFrame, core: sceneryGeoms.portalNetherCore },
+    night: { frame: sceneryGeoms.portalNightFrame, core: sceneryGeoms.portalNightCore },
+    end: { frame: sceneryGeoms.portalEndFrame, core: sceneryGeoms.portalEndCore },
+    rift: { frame: sceneryGeoms.portalRiftFrame, core: sceneryGeoms.portalRiftCore },
+    dawn: { frame: sceneryGeoms.portalDawnFrame, core: sceneryGeoms.portalDawnCore },
+  };
   const portalGroup = new THREE.Group();
   portalGroup.visible = false;
   const portalFrameMesh = new THREE.Mesh(sceneryGeoms.portalNetherFrame, portalFrameMat);
@@ -424,6 +453,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
   }
 
   const enemyPool: EnemySlot[] = [];
+  const shadowLichMat = trackMat({ transparent: true, depthWrite: false, opacity: 0.48, tint: new THREE.Color(0xa674ed) });
   for (let i = 0; i < MAX_ENEMIES; i++) {
     const mat = trackMat();
     const auxMat = trackMat();
@@ -445,8 +475,11 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     auxB.visible = false;
     root.add(auxB);
 
+    const detail = new THREE.Mesh(rotationMobs.phantomRider, mat);
+    detail.visible = false;
+    root.add(detail);
     scene.add(root);
-    enemyPool.push({ root, primary, auxA, auxB, mat, auxMat });
+    enemyPool.push({ root, primary, auxA, auxB, detail, mat, auxMat });
   }
 
   const bulletMat = trackMat();
@@ -459,6 +492,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     guidedMissile: new THREE.InstancedMesh(projGeoms.guidedMissile, bulletMat, MAX_BULLETS_PER_TYPE),
     onigiri: new THREE.InstancedMesh(projGeoms.onigiri, bulletMat, MAX_BULLETS_PER_TYPE),
     riceShard: new THREE.InstancedMesh(projGeoms.riceShard, bulletMat, MAX_BULLETS_PER_TYPE),
+    reflectedFireball: new THREE.InstancedMesh(projGeoms.reflectedFireball, bulletMat, MAX_BULLETS_PER_TYPE),
+    reflectedCounter: new THREE.InstancedMesh(projGeoms.reflectedCounter, bulletMat, MAX_BULLETS_PER_TYPE),
   };
   const playerBulletCounts: Record<PlayerBulletMeshId, number> = {
     arrowGold: 0,
@@ -469,6 +504,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     guidedMissile: 0,
     onigiri: 0,
     riceShard: 0,
+    reflectedFireball: 0,
+    reflectedCounter: 0,
   };
   for (const id of PLAYER_BULLET_IDS) {
     const inst = playerBulletInsts[id];
@@ -483,6 +520,12 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     enemyOrb: new THREE.InstancedMesh(projGeoms.enemyOrb, bulletMat, MAX_BULLETS_PER_TYPE),
     shulkerOrb: new THREE.InstancedMesh(projGeoms.shulkerOrb, bulletMat, MAX_BULLETS_PER_TYPE),
     claudeShot: new THREE.InstancedMesh(projGeoms.claudeShot, bulletMat, MAX_BULLETS_PER_TYPE),
+    fireball: new THREE.InstancedMesh(projGeoms.fireball, bulletMat, MAX_BULLETS_PER_TYPE),
+    counterOrb: new THREE.InstancedMesh(projGeoms.counterOrb, bulletMat, MAX_BULLETS_PER_TYPE),
+    witherSkull: new THREE.InstancedMesh(projGeoms.witherSkull, bulletMat, MAX_BULLETS_PER_TYPE),
+    witherBlue: new THREE.InstancedMesh(projGeoms.witherBlue, bulletMat, MAX_BULLETS_PER_TYPE),
+    plasmaShot: new THREE.InstancedMesh(projGeoms.plasmaShot, bulletMat, MAX_BULLETS_PER_TYPE),
+    creeperShot: new THREE.InstancedMesh(projGeoms.creeperShot, bulletMat, MAX_BULLETS_PER_TYPE),
     claudeCreamShot: new THREE.InstancedMesh(
       projGeoms.claudeCreamShot,
       bulletMat,
@@ -496,6 +539,12 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     shulkerOrb: 0,
     claudeShot: 0,
     claudeCreamShot: 0,
+    fireball: 0,
+    counterOrb: 0,
+    witherSkull: 0,
+    witherBlue: 0,
+    plasmaShot: 0,
+    creeperShot: 0,
   };
   for (const id of ENEMY_BULLET_IDS) {
     const inst = enemyBulletInsts[id];
@@ -549,10 +598,18 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     stage.renderer.setClearColor(skyColor, 1);
 
     const reduceMotion = prefersReducedMotion();
+    battleEffects.update(state, reduceMotion);
+    shatteredScenery.update(visualBiome.id === 'shattered', state.blackHoleBlend, time, reduceMotion);
     const sx = !reduceMotion && state.shake > 0 ? (Math.random() - 0.5) * state.shake * 1.1 : 0;
     const sz = !reduceMotion && state.shake > 0 ? (Math.random() - 0.5) * state.shake * 1.1 : 0;
     camera.position.set(sx, 36.5, 11.2 + sz);
     camera.lookAt(sx * 0.4, 0, -1.2 + sz * 0.4);
+
+    if (visualBiome.id === 'overworld_night') {
+      surfaceMat.uniforms.uTint.value.setRGB(0.34, 0.42, 0.65);
+    } else {
+      surfaceMat.uniforms.uTint.value.setRGB(1, 1, 1);
+    }
 
     // 0. Scrolling Surface Tiles (Ocean / Lava / Void)
     if (visualBiome.surface === 'void') {
@@ -805,7 +862,8 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       }
 
       const e = state.enemies[i];
-      const fl = e.flash > 0 ? 0.85 : 0;
+      const fuse = (e.type === 'tnt' || e.type === 'creeper') && e.fireCd < 0.78;
+      const fl = e.flash > 0 ? 0.85 : fuse ? (reduceMotion ? 0.5 : 0.45 + Math.sin(e.age * 27) * 0.31) : 0;
       slot.mat.uniforms.uFlash.value = fl;
       slot.auxMat.uniforms.uFlash.value = e.type === 'boss_claude' ? fl * 0.5 : fl;
 
@@ -821,13 +879,38 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
       srgbTupleToColor(enemyTint, slot.auxMat.uniforms.uTint.value);
 
       slot.root.visible = true;
+      slot.detail.visible = false;
+      slot.primary.material = slot.mat;
       slot.primary.position.set(0, 0, 0);
       slot.primary.rotation.set(0, 0, 0);
       slot.primary.scale.set(1, 1, 1);
       slot.auxA.visible = false;
       slot.auxB.visible = false;
 
-      if (e.type === 'skeleton_tower') {
+      if (e.type === 'phantom_rider' || e.type === 'phantom') {
+        const flap = Math.sin(e.age * 11) * 0.52;
+        slot.primary.geometry = mobGeoms.phantomBody;
+        slot.auxA.geometry = mobGeoms.phantomWingL;
+        slot.auxB.geometry = mobGeoms.phantomWingR;
+        slot.root.position.set(e.x, 0, e.z);
+        slot.root.rotation.set(0, e.attack === 2 ? Math.atan2(e.vx, e.vz) : 0, Math.cos(e.age * 2.6) * 0.18);
+        slot.root.scale.setScalar(1);
+        slot.auxA.position.set(-0.3, 0, 0);
+        slot.auxA.rotation.set(0, 0, flap);
+        slot.auxA.scale.setScalar(1);
+        slot.auxA.visible = true;
+        slot.auxB.position.set(0.3, 0, 0);
+        slot.auxB.rotation.set(0, 0, -flap);
+        slot.auxB.scale.setScalar(1);
+        slot.auxB.visible = true;
+        if (e.type === 'phantom_rider') {
+          slot.detail.geometry = rotationMobs.phantomRider;
+          slot.detail.position.set(0, 0, 0);
+          slot.detail.rotation.set(0, 0, 0);
+          slot.detail.scale.setScalar(1);
+          slot.detail.visible = true;
+        }
+      } else if (e.type === 'skeleton_tower') {
         const aim = Math.atan2(player.x - e.x, player.z - e.z);
         if (slot.primary.geometry !== mobGeoms.skeletonTowerBase) {
           slot.primary.geometry = mobGeoms.skeletonTowerBase;
@@ -854,7 +937,9 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
         slot.root.scale.setScalar(1);
         slot.auxA.visible = true;
         slot.auxA.position.set(0, 2.7, 0);
-        slot.auxA.rotation.set(0, e.age * 1.2, 0);
+        const aimX = e.attack ? e.targetX : player.x;
+        const aimZ = e.attack ? e.targetZ : player.z;
+        slot.auxA.rotation.set(0, Math.atan2(aimX - e.x, aimZ - e.z), 0);
         slot.auxA.scale.set(1, 1, 1);
       } else if (e.type === 'end_crystal_tower') {
         if (slot.primary.geometry !== mobGeoms.endCrystalTowerBase) {
@@ -877,26 +962,6 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
         slot.root.position.set(e.x, Math.sin(e.age * 4) * 0.25, e.z);
         slot.root.rotation.set(0, Math.sin(e.age * 1.5) * 0.4, 0);
         slot.root.scale.setScalar(1);
-      } else if (e.type === 'phantom') {
-        const flap = Math.sin(e.age * 11) * 0.52;
-        if (slot.primary.geometry !== mobGeoms.phantomBody) {
-          slot.primary.geometry = mobGeoms.phantomBody;
-        }
-        if (slot.auxA.geometry !== mobGeoms.phantomWingL) {
-          slot.auxA.geometry = mobGeoms.phantomWingL;
-        }
-        if (slot.auxB.geometry !== mobGeoms.phantomWingR) {
-          slot.auxB.geometry = mobGeoms.phantomWingR;
-        }
-        slot.root.position.set(e.x, 0, e.z);
-        slot.root.rotation.set(0, 0, Math.cos(e.age * 2.6) * 0.18);
-        slot.root.scale.setScalar(1);
-        slot.auxA.position.set(-0.3, 0, 0);
-        slot.auxA.rotation.set(0, 0, flap);
-        slot.auxA.visible = true;
-        slot.auxB.position.set(0.3, 0, 0);
-        slot.auxB.rotation.set(0, 0, -flap);
-        slot.auxB.visible = true;
       } else if (e.type === 'creeper') {
         const wobble = Math.sin(e.age * 8) * 0.14;
         if (slot.primary.geometry !== mobGeoms.creeper) {
@@ -961,6 +1026,49 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
         slot.auxA.position.set(0, 0.65, -1.05);
         slot.auxA.rotation.set(0, 0, e.age * 1.15);
         slot.auxA.visible = true;
+      } else {
+        slot.primary.geometry = e.type === 'lich_shadow' ? rotationMobs.boss_lich : rotationMobs[e.type];
+        const drift = reduceMotion ? 0 : Math.sin(e.age * 3.2) * 0.18;
+        const aim = Math.atan2(player.x - e.x, player.z - e.z);
+        const yaw = e.ground ? 0 : aim * 0.19;
+        slot.root.position.set(e.x, e.ground ? -0.2 : drift, e.z);
+        slot.root.rotation.set(0, e.type === 'prism_weaver' && !reduceMotion ? e.age * 1.8 : yaw, 0);
+        slot.root.scale.setScalar(1);
+        if (e.type === 'illager_tower' || e.type === 'tnt_catapult' || e.type === 'wither_catapult' ||
+          e.type === 'creeper_launcher' || e.type === 'amber_obelisk') {
+          slot.auxA.geometry = groundWeapons[e.type];
+          slot.auxA.position.set(0, 0, 0);
+          slot.auxA.rotation.set(0, e.type === 'amber_obelisk' ? (reduceMotion ? 0 : e.age * 1.3) : aim, 0);
+          slot.auxA.scale.setScalar(1);
+          slot.auxA.visible = true;
+        }
+        if (e.type === 'lich_shadow') {
+          slot.primary.material = shadowLichMat;
+          slot.root.scale.setScalar(0.78);
+        }
+        if (e.type === 'boss_wither') {
+          const assembly = reduceMotion ? 1 : Math.min(1, e.age / 1.6);
+          slot.root.scale.setScalar(0.55 + assembly * 0.45);
+          slot.detail.geometry = rotationMobs.witherHead;
+          slot.detail.position.set(0, 0.97 + (1 - assembly) * 4.4, 0.85);
+          slot.detail.rotation.set(0, aim * 0.15, 0);
+          slot.detail.scale.setScalar(1.15);
+          slot.detail.visible = true;
+          slot.auxA.geometry = rotationMobs.witherHead;
+          slot.auxA.position.set(-1.66 - (1 - assembly) * 3.9, 0.65, 0.85);
+          slot.auxA.rotation.set(0, aim * 0.16 - 0.25, 0);
+          slot.auxA.scale.setScalar(1);
+          slot.auxA.visible = true;
+          slot.auxB.geometry = rotationMobs.witherHead;
+          slot.auxB.position.set(1.66 + (1 - assembly) * 3.9, 0.65, 0.85);
+          slot.auxB.rotation.set(0, aim * 0.16 + 0.25, 0);
+          slot.auxB.scale.setScalar(1);
+          slot.auxB.visible = true;
+          if (e.stage === 2) {
+            slot.mat.uniforms.uTint.value.setRGB(0.69, 0.91, 1.55);
+            slot.auxMat.uniforms.uTint.value.setRGB(0.69, 0.91, 1.55);
+          }
+        }
       }
     }
 
@@ -1053,7 +1161,7 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
         slot.mesh.scale.setScalar(1.1);
         srgbTupleToColor(ROSTER[targetIdx].tokenRgb, slot.mat.uniforms.uTint.value);
       } else {
-        const geom = p.kind === 'skill' ? projGeoms.pickupSkill : projGeoms.pickupApple;
+        const geom = (p.kind === 'skill' || p.kind === 'nether_star') ? projGeoms.pickupSkill : projGeoms.pickupApple;
         if (slot.mesh.geometry !== geom) {
           slot.mesh.geometry = geom;
         }
@@ -1119,24 +1227,12 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
 
     // 12. Giant Portal Transition
     if (state.portal !== null) {
-      const pKind = state.portal.kind;
-      const frameGeom =
-        pKind === 'nether'
-          ? sceneryGeoms.portalNetherFrame
-          : pKind === 'aether'
-            ? sceneryGeoms.portalAetherFrame
-            : sceneryGeoms.portalEndFrame;
-      const coreGeom =
-        pKind === 'nether'
-          ? sceneryGeoms.portalNetherCore
-          : pKind === 'aether'
-            ? sceneryGeoms.portalAetherCore
-            : sceneryGeoms.portalEndCore;
-      if (portalFrameMesh.geometry !== frameGeom) portalFrameMesh.geometry = frameGeom;
-      if (portalCoreMesh.geometry !== coreGeom) portalCoreMesh.geometry = coreGeom;
+      const { frame, core } = portalStyles[state.portal.kind];
+      if (portalFrameMesh.geometry !== frame) portalFrameMesh.geometry = frame;
+      if (portalCoreMesh.geometry !== core) portalCoreMesh.geometry = core;
       portalGroup.position.set(0, 0, state.portal.z);
-      portalCoreMat.uniforms.uOpacity.value = 0.66 + Math.sin(time * 10) * 0.14;
-      portalCoreMesh.scale.set(1, 1, 1 + Math.sin(time * 8) * 0.15);
+      portalCoreMat.uniforms.uOpacity.value = reduceMotion ? 0.78 : 0.66 + Math.sin(time * 10) * 0.14;
+      portalCoreMesh.scale.set(1, 1, reduceMotion ? 1 : 1 + Math.sin(time * 8) * 0.15);
       portalGroup.visible = true;
     } else {
       portalGroup.visible = false;
@@ -1156,7 +1252,10 @@ export function createElytraRenderer(stage: VoxelStage): ElytraRenderer {
     disposeGeometries(flyerGeoms);
     disposeGeometries(projGeoms);
     disposeGeometries(mobGeoms);
+    disposeGeometries(rotationMobs);
+    battleEffects.dispose();
     disposeGeometries(sceneryGeoms);
+    shatteredScenery.dispose();
     catDomainDiscGeom.dispose();
     catDomainOuterGeom.dispose();
     catDomainInnerGeom.dispose();

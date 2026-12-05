@@ -6,6 +6,7 @@ import { X_LIM, Z_BOT, Z_TOP } from './constants';
 import { createFlightHud } from './hud';
 import { createElytraRenderer } from './renderer';
 import { playSfx } from './sfx';
+import { createCharacterShowcase } from './showcase';
 import { createElytraSimulation, type ElytraSimulation } from './simulation';
 import type { SimulationInput } from './types';
 
@@ -69,10 +70,6 @@ if (canvas) {
         sim.triggerSkill();
         return;
       }
-      if (keyLower === 'q' && sim.state.phase !== 'playing') {
-        sim.cyclePilot(true);
-        return;
-      }
       if (
         (keyLower === 'p' || event.key === 'Escape') &&
         (sim.state.phase === 'playing' || sim.state.phase === 'paused')
@@ -97,7 +94,7 @@ if (canvas) {
     },
   });
 
-  const { cabinetEl, startBtn, muteBtn, skillBtn, leadBtn, fullscreenBtn } = hud.elements;
+  const { cabinetEl, startBtn, muteBtn, skillBtn, fullscreenBtn } = hud.elements;
 
   type FullscreenElement = HTMLElement & {
     webkitRequestFullscreen?: () => Promise<void> | void;
@@ -187,6 +184,9 @@ if (canvas) {
 
   startBtn?.addEventListener('click', () => {
     unlockAudio();
+    if (!fullscreenLocked) {
+      enterFullscreenLock();
+    }
     if (sim.state.phase === 'paused') {
       sim.resumeGame();
     } else {
@@ -204,16 +204,15 @@ if (canvas) {
     sim.triggerSkill();
   });
 
-  leadBtn?.addEventListener('click', () => {
-    unlockAudio();
-    sim.cyclePilot(false);
+  const showcase = createCharacterShowcase({
+    isPaused: () => fullscreenLocked,
   });
 
   hud.sync(sim.state);
   hudDirty = false;
   hud.showOverlay(
     'ELYTRA ZERO',
-    '单自机弹幕挑战 · 看准信物颜色换人 · 空格释放角色专属符卡',
+    '每局随机角色出战 · 拾取不死图腾换人或超频 · 空格 / 双击释放符卡',
     '开始挑战',
   );
 
@@ -242,6 +241,7 @@ if (canvas) {
       hud.sync(sim.state);
     }
     renderer.render(sim.state);
+    showcase.update(dt);
   });
 
   window.addEventListener(
@@ -253,6 +253,7 @@ if (canvas) {
       stopLoop();
       stopResize();
       gameInput.dispose();
+      showcase.dispose();
       renderer.dispose();
       stage.dispose();
     },

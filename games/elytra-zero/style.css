@@ -5,12 +5,12 @@ body.flight-fs-lock {
 }
 
 body.flight-page {
-  height: 100vh;
-  height: 100dvh;
-  min-height: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: #0e1815;
 }
 
@@ -31,6 +31,27 @@ body.flight-page {
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.flight-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.flight-jump-link {
+  font-size: 10px;
+  color: var(--mint);
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: #16241f;
+  white-space: nowrap;
+}
+
+.flight-jump-link:hover {
+  border-color: var(--mint);
+  background: #1e322b;
 }
 
 .flight-back {
@@ -68,22 +89,22 @@ body.flight-page {
 }
 
 .flight-shell {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 0 auto;
   width: 100%;
-  padding: 8px 14px 10px;
+  padding: 10px 14px 56px;
   display: flex;
-  justify-content: center;
-  align-items: stretch;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
 }
 
 .flight-cabinet {
+  --cabinet-h: clamp(520px, calc(100dvh - 76px), 840px);
   display: flex;
   flex-direction: column;
-  height: 100%;
-  max-height: 100%;
+  height: var(--cabinet-h);
   min-height: 0;
-  width: min(100%, max(520px, calc((100dvh - 154px) * 0.8)));
+  width: min(100%, max(520px, calc((var(--cabinet-h) - 104px) * 0.8)));
   border: 1px solid var(--line);
   background: #14201c;
   box-shadow: 0 24px 60px #060b0966;
@@ -282,32 +303,6 @@ body.flight-page {
   display: none;
 }
 
-.flight-tokens {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 12px;
-  padding: 8px 12px;
-  border-top: 1px solid var(--line);
-  background: #13201c;
-  font-size: 9px;
-  color: #c2d0bc;
-}
-
-.flight-tokens span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.flight-tokens i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border: 1px solid #00000044;
-}
-
 .flight-overlay {
   position: absolute;
   inset: 0;
@@ -372,6 +367,254 @@ body.flight-page {
   color: #8ea08b;
 }
 
+/* Scrollable Below-the-Fold Character Showcase & Guide */
+.flight-below {
+  width: min(100%, 1040px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.showcase-card {
+  border: 1px solid var(--line);
+  background: #14201c;
+}
+
+.showcase-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: #101a17;
+}
+
+.showcase-header h2 {
+  margin-top: 4px;
+  font-size: 18px;
+  color: #f0f2e4;
+}
+
+.showcase-note {
+  max-width: 480px;
+  font-size: 11px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.showcase-tabs {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: #101a17;
+}
+
+.showcase-tab {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 2px solid transparent;
+  background: #101a17;
+  color: #9caf92;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.showcase-tab:last-child {
+  border-right: 0;
+}
+
+.showcase-tab i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #00000055;
+}
+
+.showcase-tab:hover {
+  background: #172620;
+  color: #e9ead9;
+}
+
+.showcase-tab.is-active,
+.showcase-tab[aria-selected='true'] {
+  background: #182822;
+  color: #f0f2e4;
+  border-bottom-color: var(--mint);
+}
+
+.showcase-panel {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px;
+  align-items: stretch;
+}
+
+.showcase-viewport {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  min-height: 290px;
+  max-height: 380px;
+  border: 1px solid var(--line);
+  background: radial-gradient(circle at 50% 42%, #1d322b, #0e1815 78%);
+  overflow: hidden;
+}
+
+.showcase-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.showcase-viewport canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.showcase-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border: 1px solid #314138cc;
+  background: #0e1815cc;
+  color: #9caf92;
+  font-size: 9px;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.showcase-details {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.showcase-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.showcase-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #00000066;
+  flex: 0 0 auto;
+}
+
+.showcase-title-row h3 {
+  font-size: 20px;
+  color: #f0f2e4;
+}
+
+.showcase-tagline {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--gold);
+}
+
+.showcase-gear {
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: #101a17;
+  color: #b7d49a;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.showcase-kit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  flex: 1 1 auto;
+}
+
+.showcase-kit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: #101a17;
+}
+
+.showcase-kit-box.is-skill {
+  border-color: #4f3a38;
+  background: #191516;
+}
+
+.showcase-kit-label {
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #8ea08b;
+}
+
+.showcase-kit-box.is-skill .showcase-kit-label {
+  color: #d6988b;
+}
+
+.showcase-kit-box strong {
+  font-size: 14px;
+  font-weight: 400;
+  color: #f0f2e4;
+}
+
+.showcase-kit-box p {
+  font-size: 11px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+.flight-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: #14201c;
+}
+
+.guide-card h3 {
+  font-size: 15px;
+  color: #f0f2e4;
+}
+
+.guide-card p {
+  font-size: 11px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+.guide-card strong {
+  font-weight: 400;
+  color: #e9ead9;
+}
+
 /* Locked Fullscreen Mode (Native Fullscreen API + CSS Viewport Lock Fallback) */
 .flight-cabinet.is-fullscreen-locked,
 .flight-cabinet:fullscreen {
@@ -382,10 +625,12 @@ body.flight-page {
   max-width: none;
   height: 100vh;
   height: 100dvh;
+  min-height: 0;
   max-height: none;
   border: 0;
   box-shadow: none;
   background: #0c1613;
+  touch-action: none;
 }
 
 .flight-cabinet.is-fullscreen-locked .flight-hud,
@@ -400,9 +645,12 @@ body.flight-page {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-.flight-cabinet.is-fullscreen-locked .flight-tokens,
+.flight-cabinet.is-fullscreen-locked .flight-stage,
+.flight-cabinet:fullscreen .flight-stage {
+  height: 100%;
+}
+
 .flight-cabinet.is-fullscreen-locked .flight-legend,
-.flight-cabinet:fullscreen .flight-tokens,
 .flight-cabinet:fullscreen .flight-legend {
   display: none;
 }
@@ -413,10 +661,32 @@ body.flight-page {
   }
 }
 
+@media (max-width: 760px) {
+  .showcase-panel {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .showcase-viewport {
+    max-width: 340px;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  .showcase-kit-grid,
+  .flight-guide-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .showcase-gear {
+    margin-left: 0;
+  }
+}
+
 /* Mobile & Portrait Viewports: Adapt cleanly to full device width */
 @media (max-width: 720px), (max-aspect-ratio: 4 / 5) {
   .flight-topbar {
-    height: 36px;
+    height: 38px;
     padding: 0 12px;
   }
 
@@ -424,15 +694,21 @@ body.flight-page {
     display: none;
   }
 
+  .flight-jump-link {
+    font-size: 9px;
+    padding: 3px 6px;
+  }
+
   .flight-shell {
-    padding: 0;
+    padding: 0 0 40px;
+    gap: 18px;
   }
 
   .flight-cabinet {
     width: 100%;
     max-width: 100%;
+    height: clamp(460px, 78dvh, 660px);
     border-inline: 0;
-    border-bottom: 0;
     box-shadow: none;
   }
 
@@ -474,10 +750,8 @@ body.flight-page {
     right: 10px;
   }
 
-  .flight-tokens {
-    padding: 6px 8px;
-    gap: 4px 8px;
-    font-size: 8px;
+  .flight-below {
+    padding-inline: 12px;
   }
 
   .flight-legend {

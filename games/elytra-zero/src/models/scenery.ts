@@ -15,8 +15,12 @@ export interface SceneryGeometries {
   groundEndB: THREE.BufferGeometry;
   portalNetherFrame: THREE.BufferGeometry;
   portalNetherCore: THREE.BufferGeometry;
-  portalAetherFrame: THREE.BufferGeometry;
-  portalAetherCore: THREE.BufferGeometry;
+  portalNightFrame: THREE.BufferGeometry;
+  portalNightCore: THREE.BufferGeometry;
+  portalRiftFrame: THREE.BufferGeometry;
+  portalRiftCore: THREE.BufferGeometry;
+  portalDawnFrame: THREE.BufferGeometry;
+  portalDawnCore: THREE.BufferGeometry;
   portalEndFrame: THREE.BufferGeometry;
   portalEndCore: THREE.BufferGeometry;
 }
@@ -193,7 +197,7 @@ function createPortalNetherCore(): THREE.BufferGeometry {
   });
 }
 
-function createPortalAetherFrame(): THREE.BufferGeometry {
+function createPortalDawnFrame(): THREE.BufferGeometry {
   return createVoxelGeometry((b) => {
     b.boxCenter(-11, 0, 0, 2.0, 12.0, 2.4, '#e5b842', 0.6);
     b.boxCenter(11, 0, 0, 2.0, 12.0, 2.4, '#e5b842', 0.6);
@@ -230,17 +234,69 @@ function createPortalAetherFrame(): THREE.BufferGeometry {
   });
 }
 
-function createPortalAetherCore(): THREE.BufferGeometry {
+function createPortalDawnCore(): THREE.BufferGeometry {
   return createVoxelGeometry((b) => {
-    b.boxCenter(0, 0, 0, 20.0, 12.0, 0.28, '#38c6ff', 0.92);
+    b.boxCenter(0, 0, 0, 20.0, 12.0, 0.28, '#bb6334', 0.92);
 
     for (let i = -3; i <= 3; i++) {
       const py = i * 1.5;
-      b.boxCenter(i * 1.2, py, 0.18, 13.5, 0.95, 0.22, '#7ae2ff', 0.94);
-      b.boxCenter(-i * 1.4, py + 0.5, -0.18, 8.5, 0.55, 0.22, '#b8f4ff', 0.96);
+      b.boxCenter(i * 1.2, py, 0.18, 13.5, 0.95, 0.22, '#fcb159', 0.94);
+      b.boxCenter(-i * 1.4, py + 0.5, -0.18, 8.5, 0.55, 0.22, '#ffe3a3', 0.96);
     }
-    b.boxCenter(-4.2, -1.8, 0.26, 5.2, 2.0, 0.2, '#b8f4ff', 0.96);
-    b.boxCenter(4.2, 1.8, 0.26, 5.2, 2.0, 0.2, '#b8f4ff', 0.96);
+    b.boxCenter(-4.2, -1.8, 0.26, 5.2, 2.0, 0.2, '#ffe3a3', 0.96);
+    b.boxCenter(4.2, 1.8, 0.26, 5.2, 2.0, 0.2, '#ffe3a3', 0.96);
+  });
+}
+
+function createPortalNightFrame(): THREE.BufferGeometry {
+  return createVoxelGeometry((b) => {
+    for (let side = -1; side <= 1; side += 2) {
+      b.boxCenter(side * 10.8, -1, 0, 1.8, 11.2, 2.1, '#202a53');
+      for (let step = 0; step < 4; step++) {
+        b.boxCenter(side * (10.8 - step * 2.35), 4.5 + step * 0.9, 0, 2.55, 1.65, 2.15, '#354670');
+        b.boxCenter(side * (10.8 - step * 2.35), 4.5 + step * 0.9, 1.15, 1.45, 0.34, 0.2, '#a4cbff', 0.8);
+      }
+    }
+    b.boxCenter(0, 8.0, 0, 5.4, 2.1, 2.2, '#364972');
+    b.boxCenter(0, 8.2, 1.25, 0.85, 0.85, 0.23, '#e1ebff', 0.95);
+    b.boxCenter(0, -6.8, 0, 23.2, 1.6, 2.1, '#253455');
+  });
+}
+
+function createPortalNightCore(): THREE.BufferGeometry {
+  return createVoxelGeometry((b) => {
+    b.boxCenter(0, -0.4, 0, 19.8, 11, 0.22, '#182651', 0.4);
+    for (let i = 0; i < 22; i++) {
+      const x = ((i * 43) % 101) * 0.18 - 9;
+      const y = ((i * 31) % 59) * 0.16 - 4;
+      const size = i % 4 === 0 ? 0.34 : 0.19;
+      b.boxCenter(x, y, 0.21, size, size, 0.13, '#b9d8ff', 0.95);
+    }
+    b.boxCenter(2.5, 1.9, 0.15, 1.8, 2.7, 0.14, '#e2ecff', 1);
+    b.boxCenter(3.25, 2.25, 0.27, 1.65, 2.5, 0.14, '#182651', 0.65);
+  });
+}
+
+function createPortalRiftFrame(): THREE.BufferGeometry {
+  return createVoxelGeometry((b) => {
+    for (let i = 0; i < 26; i++) {
+      const angle = i / 26 * Math.PI * 2;
+      const x = Math.cos(angle) * (10.9 + (i % 3) * 0.52);
+      const y = Math.sin(angle) * (6.45 + (i % 4) * 0.38);
+      b.boxCenter(x, y, (i % 5) * 0.22, 1.9 + (i % 3) * 0.52, 0.95, 1.5, '#6b3b8f', 0.5);
+      b.boxCenter(x, y, 1.06, 1.25, 0.29, 0.22, i % 2 ? '#fca2dd' : '#b79aff', 0.98);
+    }
+  });
+}
+
+function createPortalRiftCore(): THREE.BufferGeometry {
+  return createVoxelGeometry((b) => {
+    for (let i = -5; i <= 5; i++) {
+      const x = i * 1.8;
+      const h = 11.2 - Math.abs(i) * 1.32;
+      b.boxCenter(x, Math.sin(i) * 0.36, 0.1, 1.87, h, 0.25, i % 2 ? '#3f1b6a' : '#582069', 0.68);
+      b.boxCenter(x + 0.25, Math.sin(i) * 1.05, 0.34, 1.72, 0.24, 0.21, '#eaa1e8', 0.96);
+    }
   });
 }
 
@@ -427,8 +483,12 @@ export function createSceneryGeometries(): SceneryGeometries {
     }),
     portalNetherFrame: createPortalNetherFrame(),
     portalNetherCore: createPortalNetherCore(),
-    portalAetherFrame: createPortalAetherFrame(),
-    portalAetherCore: createPortalAetherCore(),
+    portalNightFrame: createPortalNightFrame(),
+    portalNightCore: createPortalNightCore(),
+    portalRiftFrame: createPortalRiftFrame(),
+    portalRiftCore: createPortalRiftCore(),
+    portalDawnFrame: createPortalDawnFrame(),
+    portalDawnCore: createPortalDawnCore(),
     portalEndFrame: createPortalEndFrame(),
     portalEndCore: createPortalEndCore(),
   };

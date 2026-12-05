@@ -26,7 +26,9 @@ export type PlayerBulletMeshId =
   | 'cannonRound'
   | 'guidedMissile'
   | 'onigiri'
-  | 'riceShard';
+  | 'riceShard'
+  | 'reflectedCounter'
+  | 'reflectedFireball';
 
 export type EnemyBulletMeshId =
   | 'enemyShot'
@@ -34,7 +36,13 @@ export type EnemyBulletMeshId =
   | 'enemyOrb'
   | 'shulkerOrb'
   | 'claudeShot'
-  | 'claudeCreamShot';
+  | 'claudeCreamShot'
+  | 'fireball'
+  | 'counterOrb'
+  | 'witherSkull'
+  | 'witherBlue'
+  | 'plasmaShot'
+  | 'creeperShot';
 
 export type TerrainMeshId =
   | 'groundOverworldA'
@@ -47,7 +55,21 @@ export type TerrainMeshId =
   | 'groundEndB';
 
 export type EnemyType =
+  | 'illager_glider'
+  | 'vex'
+  | 'illager_tower'
+  | 'tnt_catapult'
+  | 'tnt'
   | 'skeleton_tower'
+  | 'wither_catapult'
+  | 'phantom_rider'
+  | 'creeper_launcher'
+  | 'blastling'
+  | 'end_skiff'
+  | 'prism_weaver'
+  | 'rift_glider'
+  | 'amber_obelisk'
+  | 'lich_shadow'
   | 'nether_turret'
   | 'end_crystal_tower'
   | 'shulker'
@@ -55,16 +77,17 @@ export type EnemyType =
   | 'creeper'
   | 'blaze'
   | 'ghast'
-  | 'boss_dragon'
-  | 'boss_claude';
+  | BossType;
 
-export type PickupKind = 'swap' | 'skill' | 'heart';
+export type BossType = 'boss_flagship' | 'boss_wither' | 'boss_lich' | 'boss_dragon' | 'boss_claude';
 
-export type BiomeId = 'overworld' | 'nether' | 'sky' | 'end';
+export type PickupKind = 'swap' | 'skill' | 'heart' | 'nether_star';
+
+export type BiomeId = 'overworld_day' | 'nether' | 'overworld_night' | 'end' | 'shattered';
 
 export type SurfaceKind = 'ocean' | 'lava' | 'void';
 
-export type PortalKind = 'nether' | 'aether' | 'end';
+export type PortalKind = 'nether' | 'night' | 'end' | 'rift' | 'dawn';
 
 export type RgbTuple = readonly [number, number, number];
 
@@ -78,6 +101,11 @@ export interface RosterEntry {
   readonly hasJetpack?: boolean;
   readonly elytraTint?: RgbTuple;
   readonly weapon: WeaponKind;
+  readonly tagline: string;
+  readonly gear: string;
+  readonly weaponName: string;
+  readonly weaponDesc: string;
+  readonly skillDesc: string;
 }
 
 export interface BiomeSpec {
@@ -88,7 +116,11 @@ export interface BiomeSpec {
   readonly fog: RgbTuple;
   readonly cloudTint: RgbTuple;
   readonly cloudAlpha: number;
-  readonly terrains: readonly [TerrainMeshId, TerrainMeshId];
+  readonly terrains: readonly TerrainMeshId[];
+  readonly airPool: readonly EnemyType[];
+  readonly groundPool: readonly EnemyType[];
+  readonly bossType: BossType;
+  readonly portalKind: PortalKind;
   readonly groundY: number;
 }
 
@@ -138,6 +170,8 @@ export interface Bullet {
   bouncesLeft?: number;
   sliceEnemyBullets?: boolean;
   goldenTrail?: boolean;
+  reflected?: 'fireball' | 'counter';
+  reflectionTarget?: Enemy;
 }
 
 export interface EnemyBullet {
@@ -148,6 +182,8 @@ export interface EnemyBullet {
   mesh: EnemyBulletMeshId;
   homing?: boolean;
   homeTime?: number;
+  reflectable?: 'fireball' | 'counter';
+  skullFuse?: number;
 }
 
 export interface Enemy {
@@ -155,7 +191,7 @@ export interface Enemy {
   ground?: boolean;
   x: number;
   z: number;
-  baseX?: number;
+  baseX: number;
   vx: number;
   vz: number;
   hp: number;
@@ -164,7 +200,15 @@ export interface Enemy {
   score: number;
   age: number;
   fireCd: number;
-  beamCd?: number;
+  specialCd: number;
+  attack: number;
+  stage: number;
+  stun: number;
+  shields: number;
+  suppliesDropped: number;
+  targetX: number;
+  targetZ: number;
+  owner?: Enemy;
   flash: number;
   color: string;
   slowTimer: number;
@@ -176,6 +220,7 @@ export interface Pickup {
   x: number;
   z: number;
   kind: PickupKind;
+  bossSupply?: boolean;
   age: number;
   startIdx: number;
 }
@@ -255,9 +300,21 @@ export interface IslandScenery {
   scale: number;
 }
 
+export interface BattleHazard {
+  kind: 'wither' | 'breath' | 'prism' | 'charge';
+  x: number;
+  z: number;
+  endX: number;
+  endZ: number;
+  radius: number;
+  age: number;
+  warn: number;
+  active: number;
+  owner?: Enemy;
+}
+
 export interface PortalTransition {
   kind: PortalKind;
-  fromBiomeIdx: number;
   toBiomeIdx: number;
   z: number;
   vz: number;
@@ -285,12 +342,12 @@ export interface SimulationState {
   score: number;
   bestScore: number;
   wave: number;
-  waveKills: number;
-  waveQuota: number;
+  formationsSpawned: number;
   spawnTimer: number;
   shake: number;
   time: number;
-  lastBiomeIdx: number;
+  blackHoleBlend: number;
+  portalCharge: number;
   visualBiomeIdx: number;
   surfaceScroll: number;
   portal: PortalTransition | null;
@@ -306,6 +363,7 @@ export interface SimulationState {
   whales: WhaleEntity[];
   jets: JetEntity[];
   beams: GuardrailBeam[];
+  hazards: BattleHazard[];
   energyOrbs: EnergyOrbEntity[];
   clouds: CloudScenery[];
   islands: IslandScenery[];
